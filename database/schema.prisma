@@ -1,0 +1,642 @@
+// =============================================================================
+// Telecom Customer Self-Care & Plan Management Portal — Prisma schema (Phase 1)
+// -----------------------------------------------------------------------------
+// Conventions
+//   * Primary keys: UUID strings (`id String @id @default(uuid())`).
+//   * Every table has createdAt / updatedAt (append-only tables keep createdAt).
+//   * Money is stored as Decimal(12,2); data volumes in MB (BigInt for records).
+//   * Table names are snake_case plural via @@map; columns stay camelCase.
+//   * Business rules (eligibility, proration, caps enforcement…) are NOT
+//     encoded here yet — they arrive in later phases at the service layer.
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ----------------------------------------------------------------------------
+// Enums
+// ----------------------------------------------------------------------------
+
+enum RoleName {
+  CUSTOMER
+  AGENT
+  PRODUCT_ADMIN
+  SUPERVISOR
+}
+
+enum UserStatus {
+  ACTIVE
+  LOCKED
+  DISABLED
+}
+
+enum CustomerStatus {
+  ACTIVE
+  SUSPENDED
+  CLOSED
+}
+
+enum AccountType {
+  PREPAID
+  POSTPAID
+}
+
+enum ConnectionStatus {
+  PENDING_ACTIVATION
+  ACTIVE
+  SUSPENDED
+  BARRED
+  TERMINATED
+}
+
+enum PlanType {
+  PREPAID
+  POSTPAID
+}
+
+enum PlanStatus {
+  DRAFT
+  SCHEDULED
+  ACTIVE
+  RETIRED
+}
+
+enum AddOnCategory {
+  DATA
+  VOICE
+  SMS
+  ROAMING
+  OTT
+}
+
+enum SubscriptionStatus {
+  PENDING
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum UsageType {
+  DATA
+  VOICE
+  SMS
+}
+
+enum TransactionStatus {
+  INITIATED
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+enum BillStatus {
+  GENERATED
+  DUE
+  PARTIALLY_PAID
+  PAID
+  OVERDUE
+}
+
+enum PaymentMethod {
+  CARD
+  UPI
+  NET_BANKING
+  WALLET
+}
+
+enum ProvisioningAction {
+  ACTIVATE_PLAN
+  CHANGE_PLAN
+  ADD_ADDON
+  REMOVE_ADDON
+  SUSPEND
+  RESUME
+  SIM_SWAP
+}
+
+enum ProvisioningStatus {
+  QUEUED
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+}
+
+enum ServiceRequestType {
+  SIM_REPLACEMENT
+  NUMBER_PORT
+  ADDRESS_CHANGE
+  PLAN_MIGRATION
+  OTHER
+}
+
+enum RequestStatus {
+  OPEN
+  IN_PROGRESS
+  ON_HOLD
+  RESOLVED
+  CLOSED
+  CANCELLED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum AlertChannel {
+  SMS
+  EMAIL
+  IN_APP
+}
+
+enum AlertStatus {
+  PENDING
+  SENT
+  FAILED
+  READ
+}
+
+enum CreditStatus {
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  APPLIED
+}
+
+// ----------------------------------------------------------------------------
+// Identity & access
+// ----------------------------------------------------------------------------
+
+model Role {
+  id          String   @id @default(uuid())
+  name        RoleName @unique
+  description String?
+  /// Permission strings such as "plans:write" or "tickets:read:any".
+  permissions String[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users User[]
+
+  @@map("roles")
+}
+
+model User {
+  id           String     @id @default(uuid())
+  email        String     @unique
+  /// Primary mobile number used for OTP login (implemented in a later phase).
+  phone        String?    @unique
+  passwordHash String?
+  fullName     String
+  status       UserStatus @default(ACTIVE)
+  roleId       String
+  lastLoginAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  role                    Role             @relation(fields: [roleId], references: [id])
+  customer                Customer?
+  assignedTickets         Ticket[]         @relation("TicketAssignee")
+  assignedServiceRequests ServiceRequest[] @relation("ServiceRequestAssignee")
+  requestedCredits        GoodwillCredit[] @relation("CreditRequestedBy")
+  approvedCredits         GoodwillCredit[] @relation("CreditApprovedBy")
+  createdPlans            Plan[]           @relation("PlanCreatedBy")
+  auditLogs               AuditLog[]
+
+  @@index([roleId])
+  @@map("users")
+}
+
+// ----------------------------------------------------------------------------
+// Customer, account & connection
+// ----------------------------------------------------------------------------
+
+model Customer {
+  id             String         @id @default(uuid())
+  /// Human-readable customer number, e.g. CUST-100001.
+  customerNumber String         @unique
+  userId         String?        @unique
+  firstName      String
+  lastName       String
+  email          String
+  phone          String
+  dateOfBirth    DateTime?
+  addressLine1   String?
+  city           String?
+  state          String?
+  postalCode     String?
+  kycVerified    Boolean        @default(false)
+  status         CustomerStatus @default(ACTIVE)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  user            User?            @relation(fields: [userId], references: [id])
+  accounts        Account[]
+  tickets         Ticket[]
+  serviceRequests ServiceRequest[]
+  goodwillCredits GoodwillCredit[]
+  alerts          Alert[]
+
+  @@index([phone])
+  @@map("customers")
+}
+
+model Account {
+  id              String      @id @default(uuid())
+  accountNumber   String      @unique
+  customerId      String
+  type            AccountType
+  /// Prepaid wallet balance or postpaid outstanding amount.
+  balance         Decimal     @default(0) @db.Decimal(12, 2)
+  creditLimit     Decimal?    @db.Decimal(12, 2)
+  /// Day of month on which postpaid bills are generated.
+  billingCycleDay Int?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  customer    Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  connections Connection[]
+  bills       Bill[]
+  payments    Payment[]
+
+  @@index([customerId])
+  @@map("accounts")
+}
+
+model Connection {
+  id          String           @id @default(uuid())
+  /// MSISDN in E.164 format. Seed data uses fictional numbers only.
+  msisdn      String           @unique
+  iccid       String           @unique
+  accountId   String
+  type        AccountType
+  status      ConnectionStatus @default(PENDING_ACTIVATION)
+  nickname    String?
+  activatedAt DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  account              Account               @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  subscriptions        Subscription[]
+  usageBuckets         UsageBucket[]
+  usageRecords         UsageRecord[]
+  recharges            Recharge[]
+  provisioningRequests ProvisioningRequest[]
+  usageCaps            UsageCap[]
+  tickets              Ticket[]
+  serviceRequests      ServiceRequest[]
+
+  @@index([accountId])
+  @@map("connections")
+}
+
+// ----------------------------------------------------------------------------
+// Product catalog
+// ----------------------------------------------------------------------------
+
+model Plan {
+  id               String     @id @default(uuid())
+  code             String     @unique
+  name             String
+  description      String?
+  type             PlanType
+  status           PlanStatus @default(DRAFT)
+  price            Decimal    @db.Decimal(12, 2)
+  validityDays     Int
+  /// null = unlimited
+  dataMb           Int?
+  voiceMinutes     Int?
+  smsCount         Int?
+  /// Free-form eligibility rule definition, evaluated in a later phase.
+  eligibilityRules Json?
+  launchAt         DateTime?
+  retireAt         DateTime?
+  createdById      String?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  createdBy     User?          @relation("PlanCreatedBy", fields: [createdById], references: [id])
+  subscriptions Subscription[]
+  recharges     Recharge[]
+
+  @@index([type, status])
+  @@map("plans")
+}
+
+model AddOn {
+  id                  String        @id @default(uuid())
+  code                String        @unique
+  name                String
+  description         String?
+  category            AddOnCategory
+  status              PlanStatus    @default(DRAFT)
+  price               Decimal       @db.Decimal(12, 2)
+  validityDays        Int
+  dataMb              Int?
+  voiceMinutes        Int?
+  smsCount            Int?
+  /// Restricts the add-on to plan types; empty = all.
+  applicablePlanTypes PlanType[]
+  eligibilityRules    Json?
+  launchAt            DateTime?
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  subscriptions Subscription[]
+
+  @@map("addons")
+}
+
+/// A connection's subscription to either a base plan or an add-on.
+model Subscription {
+  id           String             @id @default(uuid())
+  connectionId String
+  planId       String?
+  addOnId      String?
+  status       SubscriptionStatus @default(PENDING)
+  startsAt     DateTime
+  endsAt       DateTime?
+  autoRenew    Boolean            @default(false)
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  connection   Connection    @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  plan         Plan?         @relation(fields: [planId], references: [id])
+  addOn        AddOn?        @relation(fields: [addOnId], references: [id])
+  usageBuckets UsageBucket[]
+
+  @@index([connectionId, status])
+  @@map("subscriptions")
+}
+
+// ----------------------------------------------------------------------------
+// Usage
+// ----------------------------------------------------------------------------
+
+/// Allowance bucket granted by a subscription (e.g. 2 GB/day data).
+model UsageBucket {
+  id             String    @id @default(uuid())
+  connectionId   String
+  subscriptionId String?
+  usageType      UsageType
+  /// Units: MB for DATA, minutes for VOICE, count for SMS.
+  totalUnits     Int
+  usedUnits      Int       @default(0)
+  periodStart    DateTime
+  periodEnd      DateTime
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  connection   Connection    @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id])
+
+  @@index([connectionId, usageType])
+  @@map("usage_buckets")
+}
+
+/// Raw usage event received from the usage-mediation service (append-only).
+model UsageRecord {
+  id            String    @id @default(uuid())
+  connectionId  String
+  usageType     UsageType
+  units         BigInt
+  /// Charged amount when usage is out-of-bundle.
+  chargedAmount Decimal   @default(0) @db.Decimal(12, 2)
+  occurredAt    DateTime
+  /// Idempotency key from the mediation feed.
+  sourceRef     String?   @unique
+  createdAt     DateTime  @default(now())
+
+  connection Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([connectionId, occurredAt])
+  @@map("usage_records")
+}
+
+model UsageCap {
+  id              String    @id @default(uuid())
+  connectionId    String
+  usageType       UsageType
+  /// Hard limit in units; null when only a spend cap is configured.
+  limitUnits      Int?
+  spendLimit      Decimal?  @db.Decimal(12, 2)
+  /// Alert thresholds in percent, e.g. [50, 80, 100].
+  alertThresholds Int[]
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  connection Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  alerts     Alert[]
+
+  @@index([connectionId])
+  @@map("usage_caps")
+}
+
+// ----------------------------------------------------------------------------
+// Money
+// ----------------------------------------------------------------------------
+
+model Recharge {
+  id           String            @id @default(uuid())
+  connectionId String
+  planId       String?
+  amount       Decimal           @db.Decimal(12, 2)
+  status       TransactionStatus @default(INITIATED)
+  paymentId    String?           @unique
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  connection Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  plan       Plan?      @relation(fields: [planId], references: [id])
+  payment    Payment?   @relation(fields: [paymentId], references: [id])
+
+  @@index([connectionId, createdAt])
+  @@map("recharges")
+}
+
+model Bill {
+  id          String     @id @default(uuid())
+  billNumber  String     @unique
+  accountId   String
+  periodStart DateTime
+  periodEnd   DateTime
+  amountDue   Decimal    @db.Decimal(12, 2)
+  amountPaid  Decimal    @default(0) @db.Decimal(12, 2)
+  dueDate     DateTime
+  status      BillStatus @default(GENERATED)
+  /// Reference in the external billing system.
+  externalRef String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  account  Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  payments Payment[]
+
+  @@index([accountId, status])
+  @@map("bills")
+}
+
+model Payment {
+  id             String            @id @default(uuid())
+  accountId      String
+  billId         String?
+  amount         Decimal           @db.Decimal(12, 2)
+  currency       String            @default("INR")
+  method         PaymentMethod
+  status         TransactionStatus @default(INITIATED)
+  /// Reference returned by the payment gateway.
+  gatewayRef     String?           @unique
+  /// Client-supplied idempotency key to prevent double charges.
+  idempotencyKey String?           @unique
+  failureReason  String?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  account  Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  bill     Bill?     @relation(fields: [billId], references: [id])
+  recharge Recharge?
+
+  @@index([accountId, createdAt])
+  @@map("payments")
+}
+
+model GoodwillCredit {
+  id            String       @id @default(uuid())
+  customerId    String
+  ticketId      String?
+  amount        Decimal      @db.Decimal(12, 2)
+  reason        String
+  status        CreditStatus @default(PENDING_APPROVAL)
+  requestedById String
+  approvedById  String?
+  decidedAt     DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  ticket      Ticket?  @relation(fields: [ticketId], references: [id])
+  requestedBy User     @relation("CreditRequestedBy", fields: [requestedById], references: [id])
+  approvedBy  User?    @relation("CreditApprovedBy", fields: [approvedById], references: [id])
+
+  @@index([customerId, status])
+  @@map("goodwill_credits")
+}
+
+// ----------------------------------------------------------------------------
+// Operations & support
+// ----------------------------------------------------------------------------
+
+model ProvisioningRequest {
+  id           String             @id @default(uuid())
+  connectionId String
+  action       ProvisioningAction
+  status       ProvisioningStatus @default(QUEUED)
+  payload      Json?
+  /// Reference from the provisioning system.
+  externalRef  String?
+  attempts     Int                @default(0)
+  lastError    String?
+  completedAt  DateTime?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  connection Connection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+
+  @@index([connectionId, status])
+  @@map("provisioning_requests")
+}
+
+model ServiceRequest {
+  id            String             @id @default(uuid())
+  requestNumber String             @unique
+  customerId    String
+  connectionId  String?
+  type          ServiceRequestType
+  status        RequestStatus      @default(OPEN)
+  description   String
+  assignedToId  String?
+  resolvedAt    DateTime?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  customer   Customer    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  connection Connection? @relation(fields: [connectionId], references: [id])
+  assignedTo User?       @relation("ServiceRequestAssignee", fields: [assignedToId], references: [id])
+
+  @@index([customerId, status])
+  @@map("service_requests")
+}
+
+/// Complaint / support ticket.
+model Ticket {
+  id           String         @id @default(uuid())
+  ticketNumber String         @unique
+  customerId   String
+  connectionId String?
+  category     String
+  subject      String
+  description  String
+  priority     TicketPriority @default(MEDIUM)
+  status       RequestStatus  @default(OPEN)
+  assignedToId String?
+  slaDueAt     DateTime?
+  resolvedAt   DateTime?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  customer        Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  connection      Connection?      @relation(fields: [connectionId], references: [id])
+  assignedTo      User?            @relation("TicketAssignee", fields: [assignedToId], references: [id])
+  goodwillCredits GoodwillCredit[]
+
+  @@index([customerId, status])
+  @@index([assignedToId, status])
+  @@map("tickets")
+}
+
+model Alert {
+  id         String       @id @default(uuid())
+  customerId String
+  usageCapId String?
+  channel    AlertChannel
+  type       String
+  message    String
+  status     AlertStatus  @default(PENDING)
+  sentAt     DateTime?
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  customer Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  usageCap UsageCap? @relation(fields: [usageCapId], references: [id])
+
+  @@index([customerId, status])
+  @@map("alerts")
+}
+
+/// Immutable audit trail of security-relevant and business-relevant actions.
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+  @@map("audit_logs")
+}

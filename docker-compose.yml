@@ -1,0 +1,19 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: telecom-selfcare-db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-telecom}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-telecom_dev_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-telecom_selfcare}
+    ports:
+      - "5433:5432"
+    volumes:
+      - telecom_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-telecom}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+volumes:
+  telecom_pgdata:
