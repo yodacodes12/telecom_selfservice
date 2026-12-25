@@ -68,6 +68,12 @@ enum PlanStatus {
   RETIRED
 }
 
+enum ApprovalStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+}
+
 enum AddOnCategory {
   DATA
   VOICE
@@ -211,6 +217,13 @@ model User {
   requestedCredits        GoodwillCredit[] @relation("CreditRequestedBy")
   approvedCredits         GoodwillCredit[] @relation("CreditApprovedBy")
   createdPlans            Plan[]           @relation("PlanCreatedBy")
+  approvedPlans           Plan[]           @relation("PlanApprovedBy")
+  lastEditedPlans         Plan[]           @relation("PlanLastEditedBy")
+  planVersions            PlanVersion[]    @relation("PlanVersionSavedBy")
+  createdAddOns           AddOn[]          @relation("AddOnCreatedBy")
+  approvedAddOns          AddOn[]          @relation("AddOnApprovedBy")
+  lastEditedAddOns        AddOn[]          @relation("AddOnLastEditedBy")
+  updatedSettings         SystemSetting[]  @relation("SystemSettingUpdatedBy")
   auditLogs               AuditLog[]
 
   @@index([roleId])
@@ -305,42 +318,70 @@ model Connection {
 // ----------------------------------------------------------------------------
 
 model Plan {
-  id               String     @id @default(uuid())
-  code             String     @unique
-  name             String
-  description      String?
-  type             PlanType
-  status           PlanStatus @default(DRAFT)
-  price            Decimal    @db.Decimal(12, 2)
-  validityDays     Int
+  id                  String         @id @default(uuid())
+  code                String         @unique
+  name                String
+  description         String?
+  type                PlanType
+  status              PlanStatus     @default(DRAFT)
+  price               Decimal        @db.Decimal(12, 2)
+  validityDays        Int
   /// null = unlimited
-  dataMb           Int?
-  voiceMinutes     Int?
-  smsCount         Int?
+  dataMb              Int?
+  voiceMinutes        Int?
+  smsCount            Int?
   /// Free-form eligibility rule definition, evaluated in a later phase.
-  eligibilityRules Json?
-  launchAt         DateTime?
-  retireAt         DateTime?
-  createdById      String?
-  createdAt        DateTime   @default(now())
-  updatedAt        DateTime   @updatedAt
+  eligibilityRules    Json?
+  launchAt            DateTime?
+  retireAt            DateTime?
+  approvalStatus      ApprovalStatus @default(PENDING_APPROVAL)
+  approvedById        String?
+  approvedAt          DateTime?
+  createdById         String?
+  lastEditedById      String?
+  pendingContributors String[]       @default([])
+  pendingChanges      Json?
+  version             Int            @default(1)
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
 
   createdBy     User?          @relation("PlanCreatedBy", fields: [createdById], references: [id])
+  approvedBy    User?          @relation("PlanApprovedBy", fields: [approvedById], references: [id])
+  lastEditedBy  User?          @relation("PlanLastEditedBy", fields: [lastEditedById], references: [id])
+  versions      PlanVersion[]
   subscriptions Subscription[]
   recharges     Recharge[]
 
   @@index([type, status])
+  @@index([status, launchAt])
   @@map("plans")
 }
 
+model PlanVersion {
+  id        String   @id @default(uuid())
+  planId    String
+  version   Int
+  snapshot  Json
+  savedById String?
+  reason    String
+  createdAt DateTime @default(now())
+
+  plan    Plan  @relation(fields: [planId], references: [id], onDelete: Cascade)
+  savedBy User? @relation("PlanVersionSavedBy", fields: [savedById], references: [id])
+
+  @@unique([planId, version])
+  @@index([planId])
+  @@map("plan_versions")
+}
+
 model AddOn {
-  id                  String        @id @default(uuid())
-  code                String        @unique
+  id                  String         @id @default(uuid())
+  code                String         @unique
   name                String
   description         String?
   category            AddOnCategory
-  status              PlanStatus    @default(DRAFT)
-  price               Decimal       @db.Decimal(12, 2)
+  status              PlanStatus     @default(DRAFT)
+  price               Decimal        @db.Decimal(12, 2)
   validityDays        Int
   dataMb              Int?
   voiceMinutes        Int?
@@ -349,9 +390,19 @@ model AddOn {
   applicablePlanTypes PlanType[]
   eligibilityRules    Json?
   launchAt            DateTime?
-  createdAt           DateTime      @default(now())
-  updatedAt           DateTime      @updatedAt
+  approvalStatus      ApprovalStatus @default(PENDING_APPROVAL)
+  approvedById        String?
+  approvedAt          DateTime?
+  createdById         String?
+  lastEditedById      String?
+  pendingContributors String[]       @default([])
+  pendingChanges      Json?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
 
+  createdBy     User?          @relation("AddOnCreatedBy", fields: [createdById], references: [id])
+  approvedBy    User?          @relation("AddOnApprovedBy", fields: [approvedById], references: [id])
+  lastEditedBy  User?          @relation("AddOnLastEditedBy", fields: [lastEditedById], references: [id])
   subscriptions Subscription[]
 
   @@map("addons")
@@ -624,6 +675,28 @@ model Alert {
   @@map("alerts")
 }
 
+/// Global system settings managed by Module 6 (singleton row id = "global").
+model SystemSetting {
+  id                            String   @id @default("global")
+  goodwillApprovalThreshold     Decimal  @default(500) @db.Decimal(12, 2)
+  maxActivePlansPerType         Int      @default(25)
+  defaultPlanValidityDays       Int      @default(28)
+  maxScheduledLaunchesAheadDays Int      @default(180)
+  requireTwoPersonApproval      Boolean  @default(true)
+  lowDataAlertThresholdPct      Int      @default(80)
+  /// FR-01: maximum 300 seconds (5 minutes)
+  otpExpirySeconds              Int      @default(300)
+  /// FR-01: maximum 3 failed attempts
+  maxFailedLoginAttempts        Int      @default(3)
+  currency                      String   @default("INR")
+  updatedById                   String?
+  updatedAt                     DateTime @updatedAt
+
+  updatedBy User? @relation("SystemSettingUpdatedBy", fields: [updatedById], references: [id])
+
+  @@map("system_settings")
+}
+
 /// Immutable audit trail of security-relevant and business-relevant actions.
 model AuditLog {
   id         String   @id @default(uuid())
@@ -631,6 +704,7 @@ model AuditLog {
   action     String
   entityType String
   entityId   String?
+  summary    String?
   metadata   Json?
   ipAddress  String?
   createdAt  DateTime @default(now())

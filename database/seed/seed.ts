@@ -24,6 +24,7 @@ async function wipe() {
   // Child tables first to respect foreign keys.
   await prisma.$transaction([
     prisma.auditLog.deleteMany(),
+    prisma.systemSetting.deleteMany(),
     prisma.alert.deleteMany(),
     prisma.goodwillCredit.deleteMany(),
     prisma.ticket.deleteMany(),
@@ -38,6 +39,7 @@ async function wipe() {
     prisma.subscription.deleteMany(),
     prisma.connection.deleteMany(),
     prisma.account.deleteMany(),
+    prisma.planVersion.deleteMany(),
     prisma.customer.deleteMany(),
     prisma.plan.deleteMany(),
     prisma.addOn.deleteMany(),
@@ -281,6 +283,7 @@ const STAFF: { fullName: string; email: string; role: Role }[] = [
   { fullName: 'Ananya Das', email: 'supervisor@example.com', role: 'SUPERVISOR' },
   { fullName: 'Rahul Verma', email: 'productadmin@example.com', role: 'PRODUCT_ADMIN' },
   { fullName: 'Sneha Kulkarni', email: 'productadmin2@example.com', role: 'PRODUCT_ADMIN' },
+  { fullName: 'Arjun Menon', email: 'admin@example.com', role: 'ADMINISTRATOR' },
 ];
 
 async function main() {
@@ -316,8 +319,43 @@ async function main() {
 
   // Catalog -------------------------------------------------------------------
   const adminId = staff['productadmin@example.com'];
-  await prisma.plan.createMany({ data: PLANS.map((p) => ({ ...p, createdById: adminId })) });
-  await prisma.addOn.createMany({ data: ADDONS });
+  const supervisorId = staff['supervisor@example.com'];
+  const sysAdminId = staff['admin@example.com'];
+  await prisma.plan.createMany({
+    data: PLANS.map((p) => ({
+      ...p,
+      createdById: adminId,
+      lastEditedById: adminId,
+      approvalStatus: p.status === 'ACTIVE' ? 'APPROVED' : 'PENDING_APPROVAL',
+      approvedById: p.status === 'ACTIVE' ? supervisorId : null,
+      approvedAt: p.status === 'ACTIVE' ? now : null,
+    })),
+  });
+  await prisma.addOn.createMany({
+    data: ADDONS.map((a) => ({
+      ...a,
+      createdById: adminId,
+      lastEditedById: adminId,
+      approvalStatus: a.status === 'ACTIVE' ? 'APPROVED' : 'PENDING_APPROVAL',
+      approvedById: a.status === 'ACTIVE' ? supervisorId : null,
+      approvedAt: a.status === 'ACTIVE' ? now : null,
+    })),
+  });
+  await prisma.systemSetting.create({
+    data: {
+      id: 'global',
+      goodwillApprovalThreshold: 500,
+      maxActivePlansPerType: 25,
+      defaultPlanValidityDays: 28,
+      maxScheduledLaunchesAheadDays: 180,
+      requireTwoPersonApproval: true,
+      lowDataAlertThresholdPct: 80,
+      otpExpirySeconds: 300,
+      maxFailedLoginAttempts: 3,
+      currency: 'INR',
+      updatedById: sysAdminId,
+    },
+  });
   const plans = Object.fromEntries((await prisma.plan.findMany()).map((p) => [p.code, p]));
 
   // Customers, accounts, connections, subscriptions, usage ----------------------
