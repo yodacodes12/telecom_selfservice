@@ -124,7 +124,10 @@ describe('Protected routing', () => {
       'Plan Management',
       'Add-on Management',
       'Eligibility Rules',
-      'Scheduled Launches',
+      'Launches & Simulator',
+      'Users & Roles',
+      'System Settings',
+      'Audit Logs',
     ]) {
       expect(nav.getByRole('link', { name: label })).toBeInTheDocument();
     }

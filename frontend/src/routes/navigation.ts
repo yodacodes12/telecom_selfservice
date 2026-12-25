@@ -6,15 +6,18 @@ import {
   Gauge,
   Gift,
   Headphones,
+  History,
   LayoutDashboard,
   Layers,
   ListChecks,
   MessageSquareWarning,
   PackagePlus,
   Search,
+  Settings,
   ShieldCheck,
   Smartphone,
   UserRound,
+  Users,
   Wallet,
 } from 'lucide-react';
 import type { Role } from '../types/auth';
@@ -44,7 +47,10 @@ export const ADMIN_NAV: NavItem[] = [
   { label: 'Plan Management', to: '/admin/plans', icon: Layers },
   { label: 'Add-on Management', to: '/admin/addons', icon: BadgePercent },
   { label: 'Eligibility Rules', to: '/admin/eligibility', icon: ListChecks },
-  { label: 'Scheduled Launches', to: '/admin/launches', icon: CalendarClock },
+  { label: 'Launches & Simulator', to: '/admin/launches', icon: CalendarClock },
+  { label: 'Users & Roles', to: '/admin/users', icon: Users },
+  { label: 'System Settings', to: '/admin/settings', icon: Settings },
+  { label: 'Audit Logs', to: '/admin/audit-logs', icon: History },
 ];
 
 export interface Portal {
