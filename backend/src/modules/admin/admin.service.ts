@@ -31,6 +31,12 @@ function cloneSnapshot(plan: AdminPlan): Omit<AdminPlan, 'versions'> {
   return JSON.parse(JSON.stringify(rest)) as Omit<AdminPlan, 'versions'>;
 }
 
+function addContributor(existing: string[] | undefined, actorId: string): string[] {
+  const set = new Set(existing ?? []);
+  set.add(actorId);
+  return [...set];
+}
+
 export function getDashboardSummary(): AdminDashboardSummary {
   const activePlans = store.plans.filter((p) => p.status === 'ACTIVE');
   const now = new Date();
@@ -108,6 +114,11 @@ export function createPlan(
   if (launchDate && launchDate > new Date() && status === 'ACTIVE') {
     status = 'SCHEDULED';
   }
+  if (store.settings.requireTwoPersonApproval && status === 'ACTIVE') {
+    throw AppError.forbidden(
+      'Plans cannot be created directly as ACTIVE when two-person approval is enabled',
+    );
+  }
 
   const plan: AdminPlan = {
     id: `plan-${crypto.randomUUID().slice(0, 8)}`,
@@ -127,6 +138,8 @@ export function createPlan(
     approvalStatus: store.settings.requireTwoPersonApproval ? 'PENDING_APPROVAL' : 'APPROVED',
     approvedBy: store.settings.requireTwoPersonApproval ? null : actor.name,
     approvedAt: store.settings.requireTwoPersonApproval ? null : now,
+    lastEditedById: actor.id,
+    pendingChanges: null,
     version: 1,
     versions: [],
     createdById: actor.id,
@@ -180,6 +193,76 @@ export function updatePlan(
     }
   }
 
+  // Block direct activation of unapproved plans when two-person approval is enabled.
+  if (
+    store.settings.requireTwoPersonApproval &&
+    input.status === 'ACTIVE' &&
+    plan.approvalStatus !== 'APPROVED'
+  ) {
+    throw AppError.forbidden(
+      'Plan must be approved by a second person before it can be activated',
+    );
+  }
+
+  // Stage changes on an already-approved ACTIVE plan so live values stay unchanged until re-approved.
+  const hasStagedFieldChange =
+    (input.code !== undefined && input.code.toUpperCase() !== plan.code.toUpperCase()) ||
+    (input.name !== undefined && input.name !== plan.name) ||
+    (input.description !== undefined && input.description !== plan.description) ||
+    (input.type !== undefined && input.type !== plan.type) ||
+    (input.price !== undefined && input.price !== plan.price) ||
+    (input.validityDays !== undefined && input.validityDays !== plan.validityDays) ||
+    (input.dataMb !== undefined && input.dataMb !== plan.dataMb) ||
+    (input.voiceMinutes !== undefined && input.voiceMinutes !== plan.voiceMinutes) ||
+    (input.smsCount !== undefined && input.smsCount !== plan.smsCount) ||
+    (input.launchAt !== undefined &&
+      (input.launchAt ? new Date(input.launchAt).toISOString() : null) !== plan.launchAt) ||
+    input.eligibilityRules !== undefined;
+
+  if (
+    store.settings.requireTwoPersonApproval &&
+    plan.status === 'ACTIVE' &&
+    plan.approvalStatus === 'APPROVED' &&
+    hasStagedFieldChange
+  ) {
+    const staged: Record<string, unknown> = { ...(plan.pendingChanges ?? {}) };
+    if (input.code !== undefined) staged.code = input.code.toUpperCase();
+    if (input.name !== undefined) staged.name = input.name;
+    if (input.description !== undefined) staged.description = input.description;
+    if (input.type !== undefined) staged.type = input.type;
+    if (input.price !== undefined) staged.price = input.price;
+    if (input.validityDays !== undefined) staged.validityDays = input.validityDays;
+    if (input.dataMb !== undefined) staged.dataMb = input.dataMb;
+    if (input.voiceMinutes !== undefined) staged.voiceMinutes = input.voiceMinutes;
+    if (input.smsCount !== undefined) staged.smsCount = input.smsCount;
+    if (input.launchAt !== undefined) {
+      staged.launchAt = input.launchAt ? new Date(input.launchAt).toISOString() : null;
+    }
+    if (input.eligibilityRules !== undefined) {
+      staged.eligibilityRules = attachRuleSummary(input.eligibilityRules);
+    }
+    plan.pendingChanges = staged;
+    plan.pendingContributors = addContributor(plan.pendingContributors, actor.id);
+    plan.approvalStatus = 'PENDING_APPROVAL';
+    plan.approvedBy = null;
+    plan.approvedAt = null;
+    plan.lastEditedById = actor.id;
+    plan.updatedAt = new Date().toISOString();
+
+    appendAuditLog({
+      actorId: actor.id,
+      actorName: actor.name,
+      actorRole: actor.role,
+      action: 'PLAN_CHANGE_STAGED',
+      entityType: 'Plan',
+      entityId: plan.id,
+      summary: `Staged pending change(s) on live plan "${plan.name}" awaiting approval`,
+      metadata: { pendingChanges: staged },
+      ipAddress: actor.ip,
+    });
+    return plan;
+  }
+
   // Snapshot previous state for version history & rollback.
   plan.versions.push({
     version: plan.version,
@@ -231,6 +314,10 @@ export function updatePlan(
     changes.status = plan.status;
   }
 
+  plan.lastEditedById = actor.id;
+  if (plan.approvalStatus === 'PENDING_APPROVAL' || plan.pendingChanges) {
+    plan.pendingContributors = addContributor(plan.pendingContributors, actor.id);
+  }
   plan.version += 1;
   plan.updatedAt = new Date().toISOString();
 
@@ -282,6 +369,56 @@ export function rollbackPlan(id: string, targetVersion: number, actor: Actor): A
   const record = plan.versions.find((v) => v.version === targetVersion);
   if (!record) throw AppError.notFound(`Version ${targetVersion} not found for plan ${plan.code}`);
 
+  const snap = record.snapshot;
+  if (
+    store.settings.requireTwoPersonApproval &&
+    snap.status === 'ACTIVE' &&
+    plan.approvalStatus !== 'APPROVED'
+  ) {
+    throw AppError.forbidden(
+      'Cannot roll back an unapproved plan to an ACTIVE snapshot when two-person approval is enabled',
+    );
+  }
+
+  // Stage rollback changes on an already-approved ACTIVE plan so live values stay intact until approved.
+  if (
+    store.settings.requireTwoPersonApproval &&
+    plan.status === 'ACTIVE' &&
+    plan.approvalStatus === 'APPROVED'
+  ) {
+    plan.pendingChanges = {
+      name: snap.name,
+      description: snap.description,
+      type: snap.type,
+      price: snap.price,
+      validityDays: snap.validityDays,
+      dataMb: snap.dataMb,
+      voiceMinutes: snap.voiceMinutes,
+      smsCount: snap.smsCount,
+      eligibilityRules: attachRuleSummary(snap.eligibilityRules),
+      launchAt: snap.launchAt,
+    };
+    plan.pendingContributors = addContributor(plan.pendingContributors, actor.id);
+    plan.approvalStatus = 'PENDING_APPROVAL';
+    plan.approvedBy = null;
+    plan.approvedAt = null;
+    plan.lastEditedById = actor.id;
+    plan.updatedAt = new Date().toISOString();
+
+    appendAuditLog({
+      actorId: actor.id,
+      actorName: actor.name,
+      actorRole: actor.role,
+      action: 'PLAN_ROLLBACK_STAGED',
+      entityType: 'Plan',
+      entityId: plan.id,
+      summary: `Staged rollback of "${plan.name}" to v${targetVersion} awaiting approval`,
+      metadata: { targetVersion, pendingChanges: plan.pendingChanges },
+      ipAddress: actor.ip,
+    });
+    return plan;
+  }
+
   plan.versions.push({
     version: plan.version,
     snapshot: cloneSnapshot(plan),
@@ -290,7 +427,6 @@ export function rollbackPlan(id: string, targetVersion: number, actor: Actor): A
     reason: `Before rollback to v${targetVersion}`,
   });
 
-  const snap = record.snapshot;
   plan.name = snap.name;
   plan.description = snap.description;
   plan.type = snap.type;
@@ -303,6 +439,10 @@ export function rollbackPlan(id: string, targetVersion: number, actor: Actor): A
   plan.eligibilityRules = attachRuleSummary(snap.eligibilityRules);
   plan.launchAt = snap.launchAt;
   plan.retireAt = snap.retireAt;
+  plan.lastEditedById = actor.id;
+  if (plan.approvalStatus === 'PENDING_APPROVAL' || plan.pendingChanges) {
+    plan.pendingContributors = addContributor(plan.pendingContributors, actor.id);
+  }
   plan.version += 1;
   plan.updatedAt = new Date().toISOString();
 
@@ -322,6 +462,55 @@ export function rollbackPlan(id: string, targetVersion: number, actor: Actor): A
 
 export function approvePlan(id: string, actor: Actor): AdminPlan {
   const plan = getPlanById(id);
+
+  if (store.settings.requireTwoPersonApproval) {
+    if (plan.createdById && plan.createdById === actor.id) {
+      throw AppError.forbidden('Two-person approval: creator cannot approve their own plan');
+    }
+    if (plan.lastEditedById && plan.lastEditedById === actor.id) {
+      throw AppError.forbidden('Two-person approval: last editor cannot approve their own changes');
+    }
+    if (plan.pendingContributors?.includes(actor.id)) {
+      throw AppError.forbidden(
+        'Two-person approval: contributors to a pending change cannot approve it',
+      );
+    }
+  }
+
+  // Apply staged commercial changes (if any) once approved.
+  if (plan.pendingChanges) {
+    plan.versions.push({
+      version: plan.version,
+      snapshot: cloneSnapshot(plan),
+      savedAt: new Date().toISOString(),
+      savedBy: actor.name,
+      reason: 'Before applying approved pending changes',
+    });
+    const pending = plan.pendingChanges;
+    if (pending.code !== undefined) plan.code = pending.code as string;
+    if (pending.name !== undefined) plan.name = pending.name as string;
+    if (pending.description !== undefined) {
+      plan.description = pending.description as string | null;
+    }
+    if (pending.type !== undefined) plan.type = pending.type as AdminPlan['type'];
+    if (pending.price !== undefined) plan.price = pending.price as number;
+    if (pending.validityDays !== undefined) plan.validityDays = pending.validityDays as number;
+    if (pending.dataMb !== undefined) plan.dataMb = pending.dataMb as number | null;
+    if (pending.voiceMinutes !== undefined) {
+      plan.voiceMinutes = pending.voiceMinutes as number | null;
+    }
+    if (pending.smsCount !== undefined) plan.smsCount = pending.smsCount as number | null;
+    if (pending.launchAt !== undefined) plan.launchAt = pending.launchAt as string | null;
+    if (pending.eligibilityRules !== undefined) {
+      plan.eligibilityRules = attachRuleSummary(
+        pending.eligibilityRules as EligibilityRules | null,
+      );
+    }
+    plan.pendingChanges = null;
+    plan.version += 1;
+  }
+
+  plan.pendingContributors = [];
   plan.approvalStatus = 'APPROVED';
   plan.approvedBy = actor.name;
   plan.approvedAt = new Date().toISOString();
@@ -335,7 +524,34 @@ export function approvePlan(id: string, actor: Actor): AdminPlan {
     entityType: 'Plan',
     entityId: plan.id,
     summary: `Approved plan "${plan.name}" for publishing`,
-    metadata: { code: plan.code },
+    metadata: { code: plan.code, version: plan.version },
+    ipAddress: actor.ip,
+  });
+  return plan;
+}
+
+export function rejectPlan(id: string, actor: Actor, reason?: string): AdminPlan {
+  const plan = getPlanById(id);
+  const hadPendingChanges = Boolean(plan.pendingChanges);
+  plan.pendingChanges = null;
+  plan.pendingContributors = [];
+  if (hadPendingChanges) {
+    // Discard staged change and restore live plan status to APPROVED.
+    plan.approvalStatus = 'APPROVED';
+  }
+  plan.updatedAt = new Date().toISOString();
+
+  appendAuditLog({
+    actorId: actor.id,
+    actorName: actor.name,
+    actorRole: actor.role,
+    action: hadPendingChanges ? 'PLAN_CHANGE_REJECTED' : 'PLAN_REJECTED',
+    entityType: 'Plan',
+    entityId: plan.id,
+    summary: hadPendingChanges
+      ? `Rejected pending change(s) on live plan "${plan.name}"${reason ? `: ${reason}` : ''}`
+      : `Rejected draft plan "${plan.name}"${reason ? `: ${reason}` : ''}`,
+    metadata: { code: plan.code, reason: reason ?? null },
     ipAddress: actor.ip,
   });
   return plan;
@@ -355,18 +571,50 @@ export function setEligibilityRules(
 }
 
 export function scheduleLaunch(planId: string, launchAt: string, actor: Actor): AdminPlan {
+  const plan = getPlanById(planId);
   const target = new Date(launchAt);
   const now = new Date();
+
+  const maxFutureMs = store.settings.maxScheduledLaunchesAheadDays * 86_400_000;
+  if (target.getTime() - now.getTime() > maxFutureMs) {
+    throw AppError.validation({
+      body: {
+        fieldErrors: {
+          launchAt: [
+            `Launch date cannot be more than ${store.settings.maxScheduledLaunchesAheadDays} days ahead`,
+          ],
+        },
+      },
+    });
+  }
+
   const nextStatus: PlanStatus = target > now ? 'SCHEDULED' : 'ACTIVE';
-  const plan = updatePlan(
-    planId,
-    {
-      launchAt: target.toISOString(),
-      status: nextStatus,
-      reason: `Scheduled launch for ${target.toISOString()}`,
-    },
-    actor,
-  );
+  if (
+    store.settings.requireTwoPersonApproval &&
+    nextStatus === 'ACTIVE' &&
+    plan.approvalStatus !== 'APPROVED'
+  ) {
+    throw AppError.forbidden(
+      'Cannot activate an unapproved plan by scheduling a past/immediate launch date',
+    );
+  }
+
+  plan.versions.push({
+    version: plan.version,
+    snapshot: cloneSnapshot(plan),
+    savedAt: now.toISOString(),
+    savedBy: actor.name,
+    reason: `Scheduled launch for ${target.toISOString()}`,
+  });
+  plan.launchAt = target.toISOString();
+  plan.status = nextStatus;
+  plan.lastEditedById = actor.id;
+  if (plan.approvalStatus === 'PENDING_APPROVAL' || plan.pendingChanges) {
+    plan.pendingContributors = addContributor(plan.pendingContributors, actor.id);
+  }
+  plan.version += 1;
+  plan.updatedAt = now.toISOString();
+
   appendAuditLog({
     actorId: actor.id,
     actorName: actor.name,
@@ -409,14 +657,26 @@ export function createAddOn(
   if (store.addons.some((a) => a.code.toUpperCase() === code)) {
     throw AppError.conflict(`An add-on with code "${code}" already exists`);
   }
+
   const now = new Date().toISOString();
+  const launchDate = input.launchAt ? new Date(input.launchAt) : null;
+  const status: PlanStatus = input.status ?? 'DRAFT';
+  if (
+    store.settings.requireTwoPersonApproval &&
+    (status === 'ACTIVE' || status === 'SCHEDULED' || (launchDate && launchDate > new Date()))
+  ) {
+    throw AppError.forbidden(
+      'Add-ons cannot be created directly as ACTIVE, SCHEDULED, or with a future launch date when two-person approval is enabled',
+    );
+  }
+
   const addon: AdminAddOn = {
     id: `addon-${crypto.randomUUID().slice(0, 8)}`,
     code,
     name: input.name,
     description: input.description ?? null,
     category: input.category,
-    status: input.status ?? 'DRAFT',
+    status,
     price: input.price,
     validityDays: input.validityDays,
     dataMb: input.dataMb ?? null,
@@ -424,7 +684,13 @@ export function createAddOn(
     smsCount: input.smsCount ?? null,
     applicablePlanTypes: input.applicablePlanTypes ?? ['PREPAID', 'POSTPAID'],
     eligibilityRules: attachRuleSummary(input.eligibilityRules ?? { customerType: 'ALL' }),
-    launchAt: input.launchAt ? new Date(input.launchAt).toISOString() : null,
+    launchAt: launchDate ? launchDate.toISOString() : null,
+    approvalStatus: store.settings.requireTwoPersonApproval ? 'PENDING_APPROVAL' : 'APPROVED',
+    approvedBy: store.settings.requireTwoPersonApproval ? null : actor.name,
+    approvedAt: store.settings.requireTwoPersonApproval ? null : now,
+    createdById: actor.id,
+    lastEditedById: actor.id,
+    pendingChanges: null,
     createdAt: now,
     updatedAt: now,
   };
@@ -465,6 +731,95 @@ export function updateAddOn(
   const addon = store.addons.find((a) => a.id === id);
   if (!addon) throw AppError.notFound('Add-on not found');
 
+  if (input.code !== undefined) {
+    const code = input.code.toUpperCase();
+    if (store.addons.some((a) => a.id !== id && a.code.toUpperCase() === code)) {
+      throw AppError.conflict(`An add-on with code "${code}" already exists`);
+    }
+  }
+
+  const incomingLaunchIso =
+    input.launchAt !== undefined
+      ? input.launchAt
+        ? new Date(input.launchAt).toISOString()
+        : null
+      : undefined;
+
+  if (
+    store.settings.requireTwoPersonApproval &&
+    addon.approvalStatus !== 'APPROVED' &&
+    (input.status === 'ACTIVE' ||
+      input.status === 'SCHEDULED' ||
+      (incomingLaunchIso && new Date(incomingLaunchIso) > new Date()))
+  ) {
+    throw AppError.forbidden(
+      'Add-on must be approved by a second person before activation or launch scheduling',
+    );
+  }
+
+  const samePlanTypes = (a: string[] | undefined, b: string[]) =>
+    a === undefined || (a.length === b.length && a.every((t) => b.includes(t)));
+
+  const hasStagedChange =
+    (input.code !== undefined && input.code.toUpperCase() !== addon.code.toUpperCase()) ||
+    (input.name !== undefined && input.name !== addon.name) ||
+    (input.description !== undefined && input.description !== addon.description) ||
+    (input.category !== undefined && input.category !== addon.category) ||
+    (input.price !== undefined && input.price !== addon.price) ||
+    (input.validityDays !== undefined && input.validityDays !== addon.validityDays) ||
+    (input.dataMb !== undefined && input.dataMb !== addon.dataMb) ||
+    (input.voiceMinutes !== undefined && input.voiceMinutes !== addon.voiceMinutes) ||
+    (input.smsCount !== undefined && input.smsCount !== addon.smsCount) ||
+    !samePlanTypes(input.applicablePlanTypes, addon.applicablePlanTypes) ||
+    (incomingLaunchIso !== undefined && incomingLaunchIso !== addon.launchAt) ||
+    input.eligibilityRules !== undefined;
+
+  if (
+    store.settings.requireTwoPersonApproval &&
+    addon.status === 'ACTIVE' &&
+    addon.approvalStatus === 'APPROVED' &&
+    hasStagedChange
+  ) {
+    const staged: Record<string, unknown> = { ...(addon.pendingChanges ?? {}) };
+    if (input.code !== undefined) staged.code = input.code.toUpperCase();
+    if (input.name !== undefined) staged.name = input.name;
+    if (input.description !== undefined) staged.description = input.description;
+    if (input.category !== undefined) staged.category = input.category;
+    if (input.price !== undefined) staged.price = input.price;
+    if (input.validityDays !== undefined) staged.validityDays = input.validityDays;
+    if (input.dataMb !== undefined) staged.dataMb = input.dataMb;
+    if (input.voiceMinutes !== undefined) staged.voiceMinutes = input.voiceMinutes;
+    if (input.smsCount !== undefined) staged.smsCount = input.smsCount;
+    if (input.applicablePlanTypes !== undefined) {
+      staged.applicablePlanTypes = input.applicablePlanTypes;
+    }
+    if (input.eligibilityRules !== undefined) {
+      staged.eligibilityRules = attachRuleSummary(input.eligibilityRules);
+    }
+    if (incomingLaunchIso !== undefined) staged.launchAt = incomingLaunchIso;
+
+    addon.pendingChanges = staged;
+    addon.pendingContributors = addContributor(addon.pendingContributors, actor.id);
+    addon.approvalStatus = 'PENDING_APPROVAL';
+    addon.approvedBy = null;
+    addon.approvedAt = null;
+    addon.lastEditedById = actor.id;
+    addon.updatedAt = new Date().toISOString();
+
+    appendAuditLog({
+      actorId: actor.id,
+      actorName: actor.name,
+      actorRole: actor.role,
+      action: 'ADDON_CHANGE_STAGED',
+      entityType: 'AddOn',
+      entityId: addon.id,
+      summary: `Staged pending change(s) on live add-on "${addon.name}" awaiting approval`,
+      metadata: { pendingChanges: staged },
+      ipAddress: actor.ip,
+    });
+    return addon;
+  }
+
   if (input.code !== undefined) addon.code = input.code.toUpperCase();
   if (input.name !== undefined) addon.name = input.name;
   if (input.description !== undefined) addon.description = input.description;
@@ -479,8 +834,10 @@ export function updateAddOn(
   if (input.eligibilityRules !== undefined) {
     addon.eligibilityRules = attachRuleSummary(input.eligibilityRules);
   }
-  if (input.launchAt !== undefined) {
-    addon.launchAt = input.launchAt ? new Date(input.launchAt).toISOString() : null;
+  if (incomingLaunchIso !== undefined) addon.launchAt = incomingLaunchIso;
+  addon.lastEditedById = actor.id;
+  if (addon.approvalStatus === 'PENDING_APPROVAL' || addon.pendingChanges) {
+    addon.pendingContributors = addContributor(addon.pendingContributors, actor.id);
   }
   addon.updatedAt = new Date().toISOString();
 
@@ -493,6 +850,93 @@ export function updateAddOn(
     entityId: addon.id,
     summary: `Updated add-on "${addon.name}" (${addon.code})`,
     metadata: { status: addon.status, price: addon.price },
+    ipAddress: actor.ip,
+  });
+  return addon;
+}
+
+export function approveAddOn(id: string, actor: Actor): AdminAddOn {
+  const addon = store.addons.find((a) => a.id === id);
+  if (!addon) throw AppError.notFound('Add-on not found');
+
+  if (store.settings.requireTwoPersonApproval) {
+    if (addon.createdById && addon.createdById === actor.id) {
+      throw AppError.forbidden('Two-person approval: creator cannot approve their own add-on');
+    }
+    if (addon.lastEditedById && addon.lastEditedById === actor.id) {
+      throw AppError.forbidden('Two-person approval: last editor cannot approve their own changes');
+    }
+    if (addon.pendingContributors?.includes(actor.id)) {
+      throw AppError.forbidden(
+        'Two-person approval: contributors to a pending change cannot approve it',
+      );
+    }
+  }
+
+  if (addon.pendingChanges) {
+    const p = addon.pendingChanges;
+    if (p.code !== undefined) addon.code = p.code as string;
+    if (p.name !== undefined) addon.name = p.name as string;
+    if (p.description !== undefined) addon.description = p.description as string | null;
+    if (p.category !== undefined) addon.category = p.category as AdminAddOn['category'];
+    if (p.price !== undefined) addon.price = p.price as number;
+    if (p.validityDays !== undefined) addon.validityDays = p.validityDays as number;
+    if (p.dataMb !== undefined) addon.dataMb = p.dataMb as number | null;
+    if (p.voiceMinutes !== undefined) addon.voiceMinutes = p.voiceMinutes as number | null;
+    if (p.smsCount !== undefined) addon.smsCount = p.smsCount as number | null;
+    if (p.applicablePlanTypes !== undefined) {
+      addon.applicablePlanTypes = p.applicablePlanTypes as AdminAddOn['applicablePlanTypes'];
+    }
+    if (p.eligibilityRules !== undefined) {
+      addon.eligibilityRules = attachRuleSummary(p.eligibilityRules as EligibilityRules | null);
+    }
+    if (p.launchAt !== undefined) addon.launchAt = p.launchAt as string | null;
+    addon.pendingChanges = null;
+  }
+
+  addon.pendingContributors = [];
+  addon.approvalStatus = 'APPROVED';
+  addon.approvedBy = actor.name;
+  addon.approvedAt = new Date().toISOString();
+  addon.updatedAt = addon.approvedAt;
+
+  appendAuditLog({
+    actorId: actor.id,
+    actorName: actor.name,
+    actorRole: actor.role,
+    action: 'ADDON_APPROVED',
+    entityType: 'AddOn',
+    entityId: addon.id,
+    summary: `Approved add-on "${addon.name}" (${addon.code})`,
+    metadata: { code: addon.code },
+    ipAddress: actor.ip,
+  });
+  return addon;
+}
+
+export function rejectAddOn(id: string, actor: Actor, reason?: string): AdminAddOn {
+  const addon = store.addons.find((a) => a.id === id);
+  if (!addon) throw AppError.notFound('Add-on not found');
+
+  const hadPendingChanges = Boolean(addon.pendingChanges);
+  addon.pendingChanges = null;
+  addon.pendingContributors = [];
+  if (hadPendingChanges) {
+    addon.approvalStatus = 'APPROVED';
+  }
+  addon.updatedAt = new Date().toISOString();
+
+  appendAuditLog({
+    actorId: actor.id,
+    actorName: actor.name,
+    actorRole: actor.role,
+    action: hadPendingChanges ? 'ADDON_CHANGE_REJECTED' : 'ADDON_REJECTED',
+    entityType: 'AddOn',
+    entityId: addon.id,
+    summary: hadPendingChanges
+      ? `Rejected pending change(s) on live add-on "${addon.name}"${reason ? `: ${reason}` : ''}`
+      : `Rejected draft add-on "${addon.name}"${reason ? `: ${reason}` : ''}`,
+    metadata: { code: addon.code, reason: reason ?? null },
     ipAddress: actor.ip,
   });
   return addon;
@@ -603,6 +1047,10 @@ export function updateUser(
   const user = store.users.find((u) => u.id === id);
   if (!user) throw AppError.notFound('User not found');
 
+  if (actor.id === id && (input.role !== undefined || input.status !== undefined)) {
+    throw AppError.forbidden('You cannot change your own role or account status');
+  }
+
   const prevRole = user.role;
   const prevStatus = user.status;
   if (input.fullName !== undefined) user.fullName = input.fullName;
@@ -634,10 +1082,23 @@ export function getSettings(): SystemSettings {
   return store.settings;
 }
 
+const SECURITY_SETTING_KEYS: Array<keyof Omit<SystemSettings, 'updatedAt' | 'updatedBy'>> = [
+  'requireTwoPersonApproval',
+  'otpExpirySeconds',
+  'maxFailedLoginAttempts',
+];
+
 export function updateSettings(
   input: Partial<Omit<SystemSettings, 'updatedAt' | 'updatedBy'>>,
   actor: Actor,
 ): SystemSettings {
+  const touchesSecurity = SECURITY_SETTING_KEYS.some((key) => input[key] !== undefined);
+  if (touchesSecurity && actor.role !== 'ADMINISTRATOR') {
+    throw AppError.forbidden(
+      'Only an ADMINISTRATOR may change security settings or two-person approval',
+    );
+  }
+
   const changes: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(input)) {
     if (value !== undefined) {

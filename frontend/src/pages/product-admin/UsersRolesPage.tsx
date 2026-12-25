@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Plus } from 'lucide-react';
+import { Avatar } from '../../components/admin/Avatar';
 import {
   Badge,
   Button,
@@ -14,16 +15,19 @@ import {
   type Column,
 } from '../../components/ui';
 import { useAsync } from '../../hooks/useAsync';
+import { useAuth } from '../../hooks/useAuth';
 import { useNotify } from '../../hooks/useNotify';
 import { adminService } from '../../services/adminService';
 import { getErrorMessage } from '../../services/api';
 import type { ManagedUser, UserStatus } from '../../types/admin';
 import type { Role } from '../../types/auth';
 
-const ALL_ROLES: Role[] = ['CUSTOMER', 'AGENT', 'SUPERVISOR', 'PRODUCT_ADMIN'];
+const ALL_ROLES: Role[] = ['CUSTOMER', 'AGENT', 'SUPERVISOR', 'PRODUCT_ADMIN', 'ADMINISTRATOR'];
 const ALL_STATUSES: UserStatus[] = ['ACTIVE', 'LOCKED', 'DISABLED'];
 
 export function UsersRolesPage() {
+  const { user: currentUser } = useAuth();
+  const isSysAdmin = currentUser?.role === 'ADMINISTRATOR';
   const notify = useNotify();
   const { data: users, loading, error, reload } = useAsync(() => adminService.listUsers(), []);
   const [showCreate, setShowCreate] = useState(false);
@@ -75,9 +79,12 @@ export function UsersRolesPage() {
       key: 'user',
       header: 'User',
       render: (u) => (
-        <div>
-          <p className="font-medium text-slate-900">{u.fullName}</p>
-          <p className="text-xs text-slate-500">{u.email}</p>
+        <div className="flex items-center gap-3">
+          <Avatar name={u.fullName} />
+          <div>
+            <p className="font-medium text-slate-900">{u.fullName}</p>
+            <p className="text-xs text-slate-500">{u.email}</p>
+          </div>
         </div>
       ),
     },
@@ -85,41 +92,63 @@ export function UsersRolesPage() {
     {
       key: 'role',
       header: 'Role',
-      render: (u) => (
-        <select
-          aria-label={`Role for ${u.fullName}`}
-          value={u.role}
-          onChange={(e) => handleUpdate(u.id, { role: e.target.value as Role })}
-          className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 focus:border-brand-500 focus:outline-none"
-        >
-          {ALL_ROLES.map((r) => (
-            <option key={r} value={r}>
-              {r}
-            </option>
-          ))}
-        </select>
-      ),
+      render: (u) => {
+        const isSelf = currentUser?.id === u.id;
+        return (
+          <select
+            aria-label={`Role for ${u.fullName}`}
+            value={u.role}
+            disabled={!isSysAdmin || isSelf}
+            title={
+              !isSysAdmin
+                ? 'Only ADMINISTRATOR can change roles'
+                : isSelf
+                  ? 'You cannot change your own role'
+                  : undefined
+            }
+            onChange={(e) => handleUpdate(u.id, { role: e.target.value as Role })}
+            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 focus:border-brand-500 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+          >
+            {ALL_ROLES.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+        );
+      },
     },
     {
       key: 'status',
       header: 'Status',
-      render: (u) => (
-        <div className="flex items-center gap-2">
-          <StatusBadge status={u.status} />
-          <select
-            aria-label={`Status for ${u.fullName}`}
-            value={u.status}
-            onChange={(e) => handleUpdate(u.id, { status: e.target.value as UserStatus })}
-            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 focus:border-brand-500 focus:outline-none"
-          >
-            {ALL_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </div>
-      ),
+      render: (u) => {
+        const isSelf = currentUser?.id === u.id;
+        return (
+          <div className="flex items-center gap-2">
+            <StatusBadge status={u.status} />
+            <select
+              aria-label={`Status for ${u.fullName}`}
+              value={u.status}
+              disabled={!isSysAdmin || isSelf}
+              title={
+                !isSysAdmin
+                  ? 'Only ADMINISTRATOR can change account status'
+                  : isSelf
+                    ? 'You cannot change your own status'
+                    : undefined
+              }
+              onChange={(e) => handleUpdate(u.id, { status: e.target.value as UserStatus })}
+              className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 focus:border-brand-500 focus:outline-none disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500"
+            >
+              {ALL_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+        );
+      },
     },
     {
       key: 'lastLogin',
@@ -132,11 +161,17 @@ export function UsersRolesPage() {
     <>
       <PageHeader
         title="Users & Roles"
-        description="Create users and assign RBAC roles enforced by authentication."
+        description={
+          isSysAdmin
+            ? 'Create users and assign RBAC roles enforced by authentication.'
+            : 'Read-only view. Only an ADMINISTRATOR can create users or change roles/status.'
+        }
         actions={
-          <Button icon={<Plus className="h-4 w-4" />} onClick={() => setShowCreate((v) => !v)}>
-            {showCreate ? 'Close Form' : 'Add User'}
-          </Button>
+          isSysAdmin ? (
+            <Button icon={<Plus className="h-4 w-4" />} onClick={() => setShowCreate((v) => !v)}>
+              {showCreate ? 'Close Form' : 'Add User'}
+            </Button>
+          ) : undefined
         }
       />
 

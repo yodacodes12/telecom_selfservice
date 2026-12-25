@@ -1,6 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { AlertTriangle, CalendarClock, Play, TrendingUp, Users } from 'lucide-react';
 import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
   Badge,
   Button,
   Card,
@@ -179,7 +188,65 @@ export function ScheduledLaunchesPage() {
       </div>
 
       {simResult && (
-        <div className="mb-6 space-y-4">
+        <div className="mb-6 space-y-5">
+          {/* Showpiece Simulator Highlight Banner */}
+          <div className="rounded-xl border border-[#BAE6FD] bg-[#F0F9FF] p-6">
+            <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+              <div>
+                <span className="inline-flex items-center rounded-full bg-[#0284C7] px-2.5 py-0.5 text-xs font-semibold text-white">
+                  Launch Simulation · {simResult.planName}
+                </span>
+                <p className="mt-3 text-xs font-semibold uppercase tracking-wide text-[#475569]">
+                  Eligible Sample Customers
+                </p>
+                <div className="mt-1 flex items-baseline gap-2">
+                  <span className="tabular-nums text-5xl font-bold text-[#0F172A]">
+                    {simResult.eligibleCount}
+                  </span>
+                  <span className="tabular-nums text-lg font-medium text-[#475569]">
+                    / {simResult.totalCustomers} ({simResult.eligibilityRatePct}%)
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                <div className="rounded-lg bg-white p-3.5 shadow-sm ring-1 ring-slate-200">
+                  <p className="text-xs text-[#475569]">Excluded</p>
+                  <p className="mt-1 tabular-nums text-2xl font-bold text-[#B91C1C]">
+                    {simResult.ineligibleCount}
+                  </p>
+                </div>
+                <div className="rounded-lg bg-white p-3.5 shadow-sm ring-1 ring-slate-200">
+                  <p className="text-xs text-[#475569]">Switchers ({simResult.switchingRatePct}%)</p>
+                  <p className="mt-1 tabular-nums text-2xl font-bold text-[#4338CA]">
+                    {simResult.projectedSwitchers}
+                  </p>
+                </div>
+                <div className="col-span-2 rounded-lg bg-white p-3.5 shadow-sm ring-1 ring-slate-200 sm:col-span-1">
+                  <p className="text-xs text-[#475569]">Monthly Revenue Δ</p>
+                  <p
+                    className={`mt-1 tabular-nums text-2xl font-bold ${
+                      simResult.projectedMonthlyRevenueDelta >= 0
+                        ? 'text-[#15803D]'
+                        : 'text-[#B91C1C]'
+                    }`}
+                  >
+                    {simResult.projectedMonthlyRevenueDelta >= 0 ? '+' : ''}₹
+                    {simResult.projectedMonthlyRevenueDelta}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-5 h-3 w-full overflow-hidden rounded-full bg-white ring-1 ring-[#BAE6FD]">
+              <div
+                className="h-full rounded-full bg-[#4338CA] transition-all"
+                style={{ width: `${Math.min(100, Math.max(0, simResult.eligibilityRatePct))}%` }}
+                aria-label={`${simResult.eligibilityRatePct}% eligible`}
+              />
+            </div>
+          </div>
+
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <StatCard
               label="Eligible customers"
@@ -203,11 +270,11 @@ export function ScheduledLaunchesPage() {
               tone="accent"
             />
             <StatCard
-              label="Monthly revenue delta"
-              value={`${simResult.projectedMonthlyRevenueDelta >= 0 ? '+' : ''}₹${simResult.projectedMonthlyRevenueDelta}`}
-              hint={`Annualized: ₹${simResult.projectedAnnualRevenueDelta}`}
+              label="Annualized revenue Δ"
+              value={`${simResult.projectedAnnualRevenueDelta >= 0 ? '+' : ''}₹${simResult.projectedAnnualRevenueDelta}`}
+              hint={`Monthly: ₹${simResult.projectedMonthlyRevenueDelta}`}
               icon={TrendingUp}
-              tone={simResult.projectedMonthlyRevenueDelta >= 0 ? 'accent' : 'rose'}
+              tone={simResult.projectedAnnualRevenueDelta >= 0 ? 'accent' : 'rose'}
             />
           </div>
 
@@ -228,32 +295,58 @@ export function ScheduledLaunchesPage() {
           )}
 
           <div className="grid gap-6 lg:grid-cols-2">
-            <Card title="Exclusions by Rule">
+            <Card
+              title="Exclusions by Rule"
+              description="Interactive chart showing how many sample customers each rule excludes."
+            >
               {simResult.exclusionsByRule.length === 0 ? (
-                <p className="text-sm text-slate-500">All sample customers are eligible.</p>
+                <p className="text-sm text-[#475569]">All sample customers are eligible.</p>
               ) : (
-                <ul className="divide-y divide-slate-100 text-sm">
-                  {simResult.exclusionsByRule.map((ex) => (
-                    <li key={ex.rule} className="flex items-center justify-between py-2.5">
-                      <span className="text-slate-700">{ex.label}</span>
-                      <Badge tone="warning">{ex.excludedCount} excluded</Badge>
-                    </li>
-                  ))}
-                </ul>
+                <div className="h-60 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={simResult.exclusionsByRule}
+                      layout="vertical"
+                      margin={{ top: 4, right: 20, left: 16, bottom: 4 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" horizontal={false} />
+                      <XAxis
+                        type="number"
+                        allowDecimals={false}
+                        domain={[0, simResult.totalCustomers]}
+                        tick={{ fontSize: 12, fill: '#475569' }}
+                      />
+                      <YAxis
+                        type="category"
+                        dataKey="label"
+                        width={145}
+                        tick={{ fontSize: 12, fill: '#0F172A' }}
+                      />
+                      <Tooltip />
+                      <Bar
+                        dataKey="excludedCount"
+                        name="Excluded customers"
+                        fill="#0284C7"
+                        radius={[0, 6, 6, 0]}
+                        barSize={22}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
               )}
             </Card>
 
             <Card title="Overlapping Plans">
               {simResult.overlappingPlans.length === 0 ? (
-                <p className="text-sm text-slate-500">No closely overlapping plans detected.</p>
+                <p className="text-sm text-[#566173]">No closely overlapping plans detected.</p>
               ) : (
                 <ul className="divide-y divide-slate-100 text-sm">
                   {simResult.overlappingPlans.map((op) => (
                     <li key={op.id} className="py-2.5">
-                      <p className="font-medium text-slate-900">
+                      <p className="tabular-nums font-medium text-[#14263D]">
                         {op.name} (₹{op.price})
                       </p>
-                      <p className="text-xs text-slate-500">{op.reason}</p>
+                      <p className="text-xs text-[#566173]">{op.reason}</p>
                     </li>
                   ))}
                 </ul>

@@ -44,6 +44,9 @@ export interface AdminPlan {
   approvalStatus: ApprovalStatus;
   approvedBy: string | null;
   approvedAt: string | null;
+  lastEditedById?: string | null;
+  pendingContributors?: string[];
+  pendingChanges?: Record<string, unknown> | null;
   version: number;
   versions: PlanVersion[];
   createdById: string | null;
@@ -67,6 +70,13 @@ export interface AdminAddOn {
   applicablePlanTypes: PlanType[];
   eligibilityRules: EligibilityRules | null;
   launchAt: string | null;
+  approvalStatus: ApprovalStatus;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  createdById: string | null;
+  lastEditedById?: string | null;
+  pendingContributors?: string[];
+  pendingChanges?: Record<string, unknown> | null;
   createdAt: string;
   updatedAt: string;
 }

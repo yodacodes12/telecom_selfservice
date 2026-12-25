@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { CheckCircle2, Pencil, Plus, Trash2, XCircle } from 'lucide-react';
 import {
   Badge,
   Button,
@@ -14,6 +14,7 @@ import {
   type Column,
 } from '../../components/ui';
 import { useAsync } from '../../hooks/useAsync';
+import { useAuth } from '../../hooks/useAuth';
 import { useNotify } from '../../hooks/useNotify';
 import {
   adminService,
@@ -53,11 +54,15 @@ const EMPTY_FORM: FormState = {
 };
 
 export function AddonManagementPage() {
+  const { user } = useAuth();
   const notify = useNotify();
   const { data: addons, loading, error, reload } = useAsync(() => adminService.listAddOns(), []);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showEditor, setShowEditor] = useState(false);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [rejectAddonTarget, setRejectAddonTarget] = useState<AdminAddOn | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejecting, setRejecting] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const openCreate = () => {
@@ -112,8 +117,16 @@ export function AddonManagementPage() {
         applicablePlanTypes: form.applicablePlanTypes,
       };
       if (editingId) {
-        await adminService.updateAddOn(editingId, payload);
-        notify('success', 'Add-on updated.');
+        const updated = await adminService.updateAddOn(editingId, payload);
+        if (updated.pendingChanges) {
+          notify(
+            'info',
+            'Change staged for approval',
+            'Live add-on values stay unchanged until a second approver reviews it.',
+          );
+        } else {
+          notify('success', 'Add-on updated.');
+        }
       } else {
         await adminService.createAddOn(payload);
         notify('success', 'Add-on created.');
@@ -125,6 +138,38 @@ export function AddonManagementPage() {
       notify('error', getErrorMessage(err));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleApprove = async (addon: AdminAddOn) => {
+    try {
+      await adminService.approveAddOn(addon.id);
+      notify('success', `Approved "${addon.name}".`);
+      reload();
+    } catch (err) {
+      notify('error', getErrorMessage(err));
+    }
+  };
+
+  const handleConfirmReject = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!rejectAddonTarget) return;
+    setRejecting(true);
+    try {
+      await adminService.rejectAddOn(rejectAddonTarget.id, rejectReason.trim() || undefined);
+      notify(
+        'success',
+        rejectAddonTarget.pendingChanges
+          ? `Discarded pending changes on "${rejectAddonTarget.name}".`
+          : `Rejected draft "${rejectAddonTarget.name}".`,
+      );
+      setRejectAddonTarget(null);
+      setRejectReason('');
+      reload();
+    } catch (err) {
+      notify('error', getErrorMessage(err));
+    } finally {
+      setRejecting(false);
     }
   };
 
@@ -172,27 +217,85 @@ export function AddonManagementPage() {
       header: 'Plan Types',
       render: (a) => a.applicablePlanTypes.join(', '),
     },
-    { key: 'status', header: 'Status', render: (a) => <StatusBadge status={a.status} /> },
     {
-      key: 'actions',
-      header: 'Actions',
+      key: 'status',
+      header: 'Status',
       render: (a) => (
-        <div className="flex items-center gap-1">
-          <Button size="sm" variant="ghost" icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => openEdit(a)}>
-            Edit
-          </Button>
-          {a.status !== 'RETIRED' && (
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={<Trash2 className="h-3.5 w-3.5 text-rose-600" />}
-              onClick={() => handleRetire(a)}
-            >
-              Retire
-            </Button>
+        <div className="flex flex-col gap-1">
+          <StatusBadge status={a.status} />
+          {a.approvalStatus === 'PENDING_APPROVAL' && (
+            <Badge tone="warning">
+              {a.pendingChanges ? 'Pending change' : 'Needs approval'}
+            </Badge>
+          )}
+          {a.pendingChanges && (
+            <span className="max-w-[180px] text-[11px] leading-tight text-amber-800">
+              Staged:{' '}
+              {Object.keys(a.pendingChanges)
+                .filter((k) => k !== 'eligibilityRules')
+                .join(', ')}
+            </span>
           )}
         </div>
       ),
+    },
+    {
+      key: 'actions',
+      header: 'Actions',
+      render: (a) => {
+        const isContributor = Boolean(
+          user?.id &&
+            (user.id === a.createdById ||
+              user.id === a.lastEditedById ||
+              a.pendingContributors?.includes(user.id)),
+        );
+        const canApprove = a.approvalStatus === 'PENDING_APPROVAL' && !isContributor;
+        return (
+          <div className="flex flex-wrap items-center gap-1">
+            <Button
+              size="sm"
+              variant="ghost"
+              icon={<Pencil className="h-3.5 w-3.5" />}
+              onClick={() => openEdit(a)}
+            >
+              Edit
+            </Button>
+            {canApprove && (
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />}
+                onClick={() => handleApprove(a)}
+              >
+                Approve
+              </Button>
+            )}
+            {a.approvalStatus === 'PENDING_APPROVAL' && (
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<XCircle className="h-3.5 w-3.5 text-amber-600" />}
+                onClick={() => {
+                  setRejectAddonTarget(a);
+                  setRejectReason('');
+                }}
+              >
+                {a.pendingChanges ? 'Discard' : 'Reject'}
+              </Button>
+            )}
+            {a.status !== 'RETIRED' && (
+              <Button
+                size="sm"
+                variant="ghost"
+                icon={<Trash2 className="h-3.5 w-3.5 text-rose-600" />}
+                onClick={() => handleRetire(a)}
+              >
+                Retire
+              </Button>
+            )}
+          </div>
+        );
+      },
     },
   ];
 
@@ -317,6 +420,41 @@ export function AddonManagementPage() {
                 {editingId ? 'Save Changes' : 'Create Add-on'}
               </Button>
               <Button type="button" variant="secondary" onClick={() => setShowEditor(false)}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
+
+      {rejectAddonTarget && (
+        <Card
+          className="mb-6 border-amber-300 bg-amber-50/40"
+          title={
+            rejectAddonTarget.pendingChanges
+              ? `Discard pending changes — ${rejectAddonTarget.name}`
+              : `Reject draft — ${rejectAddonTarget.name}`
+          }
+          description="Live values will remain untouched. This action is recorded in the audit log."
+          actions={
+            <Button size="sm" variant="ghost" onClick={() => setRejectAddonTarget(null)}>
+              Cancel
+            </Button>
+          }
+        >
+          <form onSubmit={handleConfirmReject} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <TextField
+              label="Reason (optional)"
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              placeholder="e.g. Needs updated allowance details"
+              className="flex-1"
+            />
+            <div className="flex gap-2">
+              <Button type="submit" variant="danger" loading={rejecting}>
+                Confirm {rejectAddonTarget.pendingChanges ? 'Discard' : 'Reject'}
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => setRejectAddonTarget(null)}>
                 Cancel
               </Button>
             </div>

@@ -46,6 +46,11 @@ export interface AdminPlan {
   approvalStatus: ApprovalStatus;
   approvedBy: string | null;
   approvedAt: string | null;
+  lastEditedById?: string | null;
+  /** All user IDs who contributed to the current pending draft/change (none may approve). */
+  pendingContributors?: string[];
+  /** Staged commercial changes awaiting two-person approval (live fields stay untouched). */
+  pendingChanges?: Record<string, unknown> | null;
   version: number;
   versions: PlanVersion[];
   createdById: string | null;
@@ -69,6 +74,15 @@ export interface AdminAddOn {
   applicablePlanTypes: PlanType[];
   eligibilityRules: EligibilityRules | null;
   launchAt: string | null;
+  approvalStatus: ApprovalStatus;
+  approvedBy: string | null;
+  approvedAt: string | null;
+  createdById: string | null;
+  lastEditedById?: string | null;
+  /** All user IDs who contributed to the current pending draft/change (none may approve). */
+  pendingContributors?: string[];
+  /** Staged changes awaiting two-person approval (live fields stay untouched). */
+  pendingChanges?: Record<string, unknown> | null;
   createdAt: string;
   updatedAt: string;
 }

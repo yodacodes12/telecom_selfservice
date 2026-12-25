@@ -10,6 +10,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ portal, open, onClose }: SidebarProps) {
+  const isAdmin = portal.key === 'admin';
   return (
     <>
       {/* Mobile backdrop */}
@@ -23,23 +24,41 @@ export function Sidebar({ portal, open, onClose }: SidebarProps) {
       />
       <aside
         className={clsx(
-          'fixed inset-y-0 left-0 z-40 flex w-64 flex-col bg-brand-950 text-brand-100 transition-transform lg:translate-x-0',
+          'fixed inset-y-0 left-0 z-40 flex w-64 flex-col transition-transform lg:translate-x-0',
+          isAdmin ? 'admin-sidebar' : 'bg-brand-950 text-brand-100',
           open ? 'translate-x-0' : '-translate-x-full',
         )}
         aria-label={`${portal.name} navigation`}
       >
-        <div className="flex h-16 items-center justify-between gap-2 px-5">
+        <div
+          className={clsx(
+            'flex h-16 items-center justify-between gap-2 px-5',
+            isAdmin && 'border-b border-slate-100',
+          )}
+        >
           <div className="flex items-center gap-2.5">
-            <span className="grid h-9 w-9 place-items-center rounded-lg bg-brand-600 text-white">
+            <span
+              className={clsx(
+                'grid h-9 w-9 place-items-center rounded-lg text-white',
+                isAdmin ? 'bg-[#4338CA]' : 'bg-brand-600',
+              )}
+            >
               <Radio className="h-5 w-5" aria-hidden />
             </span>
             <div className="leading-tight">
-              <p className="text-sm font-semibold text-white">TeleCare</p>
-              <p className="text-[11px] text-brand-300">{portal.name}</p>
+              <p className={clsx('text-sm font-semibold', isAdmin ? 'text-slate-900' : 'text-white')}>
+                TeleCare
+              </p>
+              <p className={clsx('text-[11px]', isAdmin ? 'text-slate-500' : 'text-brand-300')}>
+                {portal.name}
+              </p>
             </div>
           </div>
           <button
-            className="focus-ring rounded p-1 text-brand-300 hover:text-white lg:hidden"
+            className={clsx(
+              'focus-ring rounded p-1 lg:hidden',
+              isAdmin ? 'text-slate-500 hover:text-slate-900' : 'text-brand-300 hover:text-white',
+            )}
             onClick={onClose}
             aria-label="Close navigation"
           >
@@ -58,8 +77,12 @@ export function Sidebar({ portal, open, onClose }: SidebarProps) {
                 clsx(
                   'focus-ring flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                   isActive
-                    ? 'bg-brand-600 text-white shadow-sm'
-                    : 'text-brand-200 hover:bg-white/5 hover:text-white',
+                    ? isAdmin
+                      ? 'admin-nav-active shadow-sm ring-1 ring-inset ring-indigo-100'
+                      : 'bg-brand-600 text-white shadow-sm'
+                    : isAdmin
+                      ? 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                      : 'text-brand-200 hover:bg-white/5 hover:text-white',
                 )
               }
             >
@@ -69,8 +92,13 @@ export function Sidebar({ portal, open, onClose }: SidebarProps) {
           ))}
         </nav>
 
-        <div className="border-t border-white/10 px-5 py-4 text-[11px] text-brand-300">
-          Phase 1 foundation · mock integrations
+        <div
+          className={clsx(
+            'border-t px-5 py-4 text-[11px]',
+            isAdmin ? 'border-slate-100 text-slate-500' : 'border-white/10 text-brand-300',
+          )}
+        >
+          {isAdmin ? 'Module 6 · Product Admin Console' : 'Phase 1 foundation · mock integrations'}
         </div>
       </aside>
     </>

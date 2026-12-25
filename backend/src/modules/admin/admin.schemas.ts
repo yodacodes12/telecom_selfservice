@@ -112,8 +112,8 @@ export const updateSettingsSchema = z.object({
   maxScheduledLaunchesAheadDays: z.number().int().min(1).max(730).optional(),
   requireTwoPersonApproval: z.boolean().optional(),
   lowDataAlertThresholdPct: z.number().int().min(1).max(99).optional(),
-  otpExpirySeconds: z.number().int().min(30).max(1800).optional(),
-  maxFailedLoginAttempts: z.number().int().min(1).max(20).optional(),
+  otpExpirySeconds: z.number().int().min(30).max(300).optional(),
+  maxFailedLoginAttempts: z.number().int().min(1).max(3).optional(),
   currency: z.string().trim().min(3).max(5).optional(),
 });
 

@@ -23,8 +23,10 @@ import {
 import * as adminService from './admin.service';
 
 const ADMIN = ['PRODUCT_ADMIN'] as const;
-const ADMIN_OR_SUPERVISOR = ['PRODUCT_ADMIN', 'SUPERVISOR'] as const;
-const SETTINGS_READERS = ['PRODUCT_ADMIN', 'SUPERVISOR', 'AGENT'] as const;
+const SYSTEM_ADMIN = ['ADMINISTRATOR'] as const;
+const ADMIN_OR_SYS = ['PRODUCT_ADMIN', 'ADMINISTRATOR'] as const;
+const ADMIN_OR_SUPERVISOR = ['PRODUCT_ADMIN', 'SUPERVISOR', 'ADMINISTRATOR'] as const;
+const SETTINGS_READERS = ['PRODUCT_ADMIN', 'SUPERVISOR', 'AGENT', 'ADMINISTRATOR'] as const;
 
 function actorFrom(req: Request): adminService.Actor {
   return {
@@ -147,6 +149,17 @@ implemented.post(
   }),
 );
 
+implemented.post(
+  '/plans/:id/reject',
+  authenticate,
+  requireRole(...ADMIN_OR_SUPERVISOR),
+  validate({ body: z.object({ reason: z.string().trim().max(300).optional() }).optional() }),
+  asyncHandler(async (req, res) => {
+    const reason = (req.body as { reason?: string } | undefined)?.reason;
+    ok(res, adminService.rejectPlan(req.params.id, actorFrom(req), reason));
+  }),
+);
+
 // --- Add-ons ---
 implemented.get(
   '/addons',
@@ -184,6 +197,26 @@ implemented.delete(
   requireRole(...ADMIN),
   asyncHandler(async (req, res) => {
     ok(res, adminService.retireAddOn(req.params.id, actorFrom(req)));
+  }),
+);
+
+implemented.post(
+  '/addons/:id/approve',
+  authenticate,
+  requireRole(...ADMIN_OR_SUPERVISOR),
+  asyncHandler(async (req, res) => {
+    ok(res, adminService.approveAddOn(req.params.id, actorFrom(req)));
+  }),
+);
+
+implemented.post(
+  '/addons/:id/reject',
+  authenticate,
+  requireRole(...ADMIN_OR_SUPERVISOR),
+  validate({ body: z.object({ reason: z.string().trim().max(300).optional() }).optional() }),
+  asyncHandler(async (req, res) => {
+    const reason = (req.body as { reason?: string } | undefined)?.reason;
+    ok(res, adminService.rejectAddOn(req.params.id, actorFrom(req), reason));
   }),
 );
 
@@ -234,7 +267,7 @@ implemented.get(
 implemented.post(
   '/users',
   authenticate,
-  requireRole(...ADMIN),
+  requireRole(...SYSTEM_ADMIN),
   validate({ body: createUserSchema }),
   asyncHandler(async (req, res) => {
     ok(res, adminService.createUser(req.body, actorFrom(req)), undefined, 201);
@@ -244,7 +277,7 @@ implemented.post(
 implemented.put(
   '/users/:id',
   authenticate,
-  requireRole(...ADMIN),
+  requireRole(...SYSTEM_ADMIN),
   validate({ body: updateUserSchema }),
   asyncHandler(async (req, res) => {
     ok(res, adminService.updateUser(req.params.id, req.body, actorFrom(req)));
@@ -264,7 +297,7 @@ implemented.get(
 implemented.put(
   '/settings',
   authenticate,
-  requireRole(...ADMIN),
+  requireRole(...ADMIN_OR_SYS),
   validate({ body: updateSettingsSchema }),
   asyncHandler(async (req, res) => {
     ok(res, adminService.updateSettings(req.body, actorFrom(req)));

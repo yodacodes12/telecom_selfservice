@@ -8,7 +8,7 @@ import type { Portal } from '../routes/navigation';
 export function DashboardLayout({ portal }: { portal: Portal }) {
   const [navOpen, setNavOpen] = useState(false);
   return (
-    <div className="min-h-screen">
+    <div className={portal.key === 'admin' ? 'admin-theme min-h-screen' : 'min-h-screen'}>
       <Sidebar portal={portal} open={navOpen} onClose={() => setNavOpen(false)} />
       <div className="lg:pl-64">
         <Topbar onMenu={() => setNavOpen(true)} />

@@ -39,6 +39,12 @@ describe('Module 6: Product Admin & System Management', () => {
     expect(beforeCatalog.status).toBe(200);
     expect(beforeCatalog.body.data.some((p: { id: string }) => p.id === planId)).toBe(false);
 
+    // Approve with a second person (two-person publishing) before activating via past launch date.
+    const approveRes = await request(app)
+      .post(`${API}/admin/plans/${planId}/approve`)
+      .set(bearer('SUPERVISOR'));
+    expect(approveRes.status).toBe(200);
+
     // Move launch date to the past -> plan now appears in catalog.
     const pastDate = new Date(Date.now() - 86_400_000).toISOString();
     const schedRes = await request(app)

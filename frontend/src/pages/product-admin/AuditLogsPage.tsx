@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { RefreshCw } from 'lucide-react';
+import { Avatar } from '../../components/admin/Avatar';
 import {
   Badge,
   Button,
@@ -40,9 +41,12 @@ export function AuditLogsPage() {
       key: 'actor',
       header: 'Actor',
       render: (l) => (
-        <div>
-          <p className="font-medium text-slate-900">{l.actorName}</p>
-          <p className="text-xs text-slate-500">{l.actorRole}</p>
+        <div className="flex items-center gap-2.5">
+          <Avatar name={l.actorName} size="sm" />
+          <div>
+            <p className="font-medium text-slate-900">{l.actorName}</p>
+            <p className="text-xs text-slate-500">{l.actorRole}</p>
+          </div>
         </div>
       ),
     },

@@ -92,6 +92,12 @@ export const adminService = {
     const res = await api.post<ApiSuccess<AdminPlan>>(`/admin/plans/${id}/approve`);
     return res.data.data;
   },
+  async rejectPlan(id: string, reason?: string): Promise<AdminPlan> {
+    const res = await api.post<ApiSuccess<AdminPlan>>(`/admin/plans/${id}/reject`, {
+      ...(reason ? { reason } : {}),
+    });
+    return res.data.data;
+  },
 
   // Add-ons
   async listAddOns(): Promise<AdminAddOn[]> {
@@ -108,6 +114,16 @@ export const adminService = {
   },
   async retireAddOn(id: string): Promise<AdminAddOn> {
     const res = await api.delete<ApiSuccess<AdminAddOn>>(`/admin/addons/${id}`);
+    return res.data.data;
+  },
+  async approveAddOn(id: string): Promise<AdminAddOn> {
+    const res = await api.post<ApiSuccess<AdminAddOn>>(`/admin/addons/${id}/approve`);
+    return res.data.data;
+  },
+  async rejectAddOn(id: string, reason?: string): Promise<AdminAddOn> {
+    const res = await api.post<ApiSuccess<AdminAddOn>>(`/admin/addons/${id}/reject`, {
+      ...(reason ? { reason } : {}),
+    });
     return res.data.data;
   },
 

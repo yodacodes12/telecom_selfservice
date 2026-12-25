@@ -1,5 +1,18 @@
 import { CalendarClock, FileEdit, Layers, PackagePlus, ShieldAlert } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import { Avatar } from '../../components/admin/Avatar';
 import { SystemHealthCard } from '../../components/SystemHealthCard';
 import {
   Badge,
@@ -14,13 +27,21 @@ import {
 import { useAsync } from '../../hooks/useAsync';
 import { adminService } from '../../services/adminService';
 
+const MIX_COLORS = ['#4338CA', '#0284C7'];
+const LIFECYCLE_COLORS: Record<string, string> = {
+  Active: '#15803D',
+  Scheduled: '#0284C7',
+  Draft: '#B45309',
+  Retired: '#64748B',
+};
+
 export function AdminDashboardPage() {
   const { data, loading, error, reload } = useAsync(() => adminService.getDashboard(), []);
 
   const header = (
     <PageHeader
       title="Admin Dashboard"
-      description="Live catalog overview, upcoming launches, goodwill threshold and recent audit activity."
+      description="Live catalog overview, plan mix analytics, goodwill threshold and recent audit activity."
       actions={
         <div className="flex flex-wrap gap-2">
           <Link to="/admin/plans">
@@ -57,6 +78,18 @@ export function AdminDashboardPage() {
   }
 
   const { counts, goodwillApprovalThreshold, upcomingLaunches, recentChanges } = data;
+
+  const mixData = [
+    { name: 'Prepaid', value: counts.prepaidActivePlans },
+    { name: 'Postpaid', value: counts.postpaidActivePlans },
+  ];
+
+  const lifecycleData = [
+    { stage: 'Active', count: counts.activePlans },
+    { stage: 'Scheduled', count: counts.scheduledPlans },
+    { stage: 'Draft', count: counts.draftPlans },
+    { stage: 'Retired', count: counts.retiredPlans },
+  ];
 
   return (
     <>
@@ -96,6 +129,84 @@ export function AdminDashboardPage() {
         />
       </div>
 
+      {/* Interactive Recharts Analytics */}
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        <Card
+          title="Prepaid vs Postpaid Mix"
+          description="Active plans grouped by subscriber type."
+        >
+          <div className="flex flex-col items-center gap-4 sm:flex-row">
+            <div className="h-56 w-full sm:w-56">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={mixData}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={55}
+                    outerRadius={82}
+                    paddingAngle={4}
+                  >
+                    {mixData.map((entry, idx) => (
+                      <Cell key={entry.name} fill={MIX_COLORS[idx % MIX_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="flex flex-1 flex-col gap-3 text-sm">
+              {mixData.map((entry, idx) => {
+                const pct =
+                  counts.activePlans > 0
+                    ? Math.round((entry.value / counts.activePlans) * 100)
+                    : 0;
+                return (
+                  <div
+                    key={entry.name}
+                    className="flex items-center justify-between rounded-lg bg-slate-50 px-3.5 py-2.5 ring-1 ring-slate-100"
+                  >
+                    <span className="flex items-center gap-2 font-medium text-slate-800">
+                      <span
+                        className="h-3 w-3 rounded-full"
+                        style={{ backgroundColor: MIX_COLORS[idx % MIX_COLORS.length] }}
+                      />
+                      {entry.name}
+                    </span>
+                    <span className="tabular-nums font-semibold text-slate-900">
+                      {entry.value} ({pct}%)
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </Card>
+
+        <Card
+          title="Plan Lifecycle Breakdown"
+          description="Distribution of plans across release stages."
+        >
+          <div className="h-56 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={lifecycleData} margin={{ top: 8, right: 12, left: -20, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                <XAxis dataKey="stage" tick={{ fontSize: 12, fill: '#475569' }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 12, fill: '#475569' }} />
+                <Tooltip />
+                <Bar dataKey="count" radius={[6, 6, 0, 0]} maxBarSize={48}>
+                  {lifecycleData.map((entry) => (
+                    <Cell key={entry.stage} fill={LIFECYCLE_COLORS[entry.stage] ?? '#4338CA'} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </Card>
+      </div>
+
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <Card
           className="lg:col-span-2"
@@ -115,12 +226,15 @@ export function AdminDashboardPage() {
             <ul className="divide-y divide-slate-100 text-sm">
               {recentChanges.map((entry) => (
                 <li key={entry.id} className="flex items-start justify-between gap-4 py-3">
-                  <div>
-                    <p className="font-medium text-slate-800">{entry.summary}</p>
-                    <p className="mt-0.5 text-xs text-slate-500">
-                      {entry.actorName} · {entry.action.replace(/_/g, ' ')} ·{' '}
-                      {new Date(entry.createdAt).toLocaleString()}
-                    </p>
+                  <div className="flex items-start gap-3">
+                    <Avatar name={entry.actorName} size="sm" />
+                    <div>
+                      <p className="font-medium text-slate-800">{entry.summary}</p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {entry.actorName} · {entry.action.replace(/_/g, ' ')} ·{' '}
+                        {new Date(entry.createdAt).toLocaleString()}
+                      </p>
+                    </div>
                   </div>
                   <Badge tone="neutral">{entry.entityType}</Badge>
                 </li>
@@ -146,7 +260,7 @@ export function AdminDashboardPage() {
                 <ShieldAlert className="h-5 w-5" />
               </span>
               <div>
-                <p className="text-2xl font-semibold text-slate-900">
+                <p className="tabular-nums text-2xl font-semibold text-slate-900">
                   ₹{goodwillApprovalThreshold}
                 </p>
                 <p className="text-xs text-slate-500">Shared via /api/v1/admin/settings</p>
@@ -163,7 +277,7 @@ export function AdminDashboardPage() {
                   <li key={plan.id} className="flex items-center justify-between gap-2">
                     <div>
                       <p className="font-medium text-slate-800">{plan.name}</p>
-                      <p className="text-xs text-slate-500">
+                      <p className="tabular-nums text-xs text-slate-500">
                         Launch: {plan.launchAt?.slice(0, 10)} · ₹{plan.price}
                       </p>
                     </div>

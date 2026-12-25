@@ -9,6 +9,7 @@ import {
   TextField,
 } from '../../components/ui';
 import { useAsync } from '../../hooks/useAsync';
+import { useAuth } from '../../hooks/useAuth';
 import { useNotify } from '../../hooks/useNotify';
 import { adminService } from '../../services/adminService';
 import { getErrorMessage } from '../../services/api';
@@ -25,6 +26,8 @@ interface SettingsEdits {
 }
 
 export function SystemSettingsPage() {
+  const { user: currentUser } = useAuth();
+  const isSysAdmin = currentUser?.role === 'ADMINISTRATOR';
   const notify = useNotify();
   const { data: settings, loading, error, reload } = useAsync(() => adminService.getSettings(), []);
   const [edits, setEdits] = useState<SettingsEdits>({});
@@ -44,10 +47,15 @@ export function SystemSettingsPage() {
           edits.maxScheduledLaunchesAheadDays ?? settings.maxScheduledLaunchesAheadDays,
         lowDataAlertThresholdPct:
           edits.lowDataAlertThresholdPct ?? settings.lowDataAlertThresholdPct,
-        otpExpirySeconds: edits.otpExpirySeconds ?? settings.otpExpirySeconds,
-        maxFailedLoginAttempts: edits.maxFailedLoginAttempts ?? settings.maxFailedLoginAttempts,
-        requireTwoPersonApproval:
-          edits.requireTwoPersonApproval ?? settings.requireTwoPersonApproval,
+        ...(isSysAdmin
+          ? {
+              otpExpirySeconds: edits.otpExpirySeconds ?? settings.otpExpirySeconds,
+              maxFailedLoginAttempts:
+                edits.maxFailedLoginAttempts ?? settings.maxFailedLoginAttempts,
+              requireTwoPersonApproval:
+                edits.requireTwoPersonApproval ?? settings.requireTwoPersonApproval,
+            }
+          : {}),
       });
       notify('success', 'System settings updated and recorded in audit log.');
       setEdits({});
@@ -134,18 +142,24 @@ export function SystemSettingsPage() {
               }
               required
             />
-            <div className="flex items-center sm:col-span-2 lg:col-span-3">
+            <div className="flex flex-col gap-1 sm:col-span-2 lg:col-span-3">
               <label className="inline-flex items-center gap-2 text-sm font-medium text-slate-700">
                 <input
                   type="checkbox"
+                  disabled={!isSysAdmin}
                   checked={edits.requireTwoPersonApproval ?? settings.requireTwoPersonApproval}
                   onChange={(e) =>
                     setEdits((prev) => ({ ...prev, requireTwoPersonApproval: e.target.checked }))
                   }
-                  className="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+                  className="rounded border-slate-300 text-brand-600 focus:ring-brand-500 disabled:cursor-not-allowed disabled:opacity-60"
                 />
                 Require two-person approval before publishing new plans
               </label>
+              {!isSysAdmin && (
+                <p className="text-xs text-slate-500">
+                  Only an ADMINISTRATOR can modify two-person approval and security settings.
+                </p>
+              )}
             </div>
           </div>
         </Card>
@@ -170,6 +184,7 @@ export function SystemSettingsPage() {
               label="OTP expiry (seconds)"
               type="number"
               min="30"
+              disabled={!isSysAdmin}
               value={String(edits.otpExpirySeconds ?? settings.otpExpirySeconds)}
               onChange={(e) =>
                 setEdits((prev) => ({ ...prev, otpExpirySeconds: Number(e.target.value) }))
@@ -180,6 +195,7 @@ export function SystemSettingsPage() {
               label="Max failed login attempts"
               type="number"
               min="1"
+              disabled={!isSysAdmin}
               value={String(edits.maxFailedLoginAttempts ?? settings.maxFailedLoginAttempts)}
               onChange={(e) =>
                 setEdits((prev) => ({ ...prev, maxFailedLoginAttempts: Number(e.target.value) }))
