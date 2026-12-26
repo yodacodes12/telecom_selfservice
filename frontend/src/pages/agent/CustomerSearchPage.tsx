@@ -2,16 +2,17 @@ import { ArrowRight, RotateCcw, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CarePreviewBanner, CareShell, CareStatusBadge } from '../../components/care/CareUI';
-import { SAMPLE_CUSTOMERS, SAMPLE_TICKETS } from '../../components/care/sampleData';
+import { useCareData } from '../../components/care/useCareData';
 import { Button, Card, DataTable, PageHeader, TextField } from '../../components/ui';
 
 export function CustomerSearchPage() {
+  const { customers, tickets } = useCareData();
   const [query, setQuery] = useState('');
 
   const filteredCustomers = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return SAMPLE_CUSTOMERS;
-    return SAMPLE_CUSTOMERS.filter(
+    if (!q) return customers;
+    return customers.filter(
       (c) =>
         c.name.toLowerCase().includes(q) ||
         c.customerNumber.toLowerCase().includes(q) ||
@@ -19,7 +20,7 @@ export function CustomerSearchPage() {
         c.email.toLowerCase().includes(q) ||
         c.connections.some((conn) => conn.msisdn.toLowerCase().includes(q)),
     );
-  }, [query]);
+  }, [customers, query]);
 
   return (
     <CareShell>
@@ -67,7 +68,7 @@ export function CustomerSearchPage() {
         title="Customer results"
         description={
           <span className="care-tabular">
-            Showing {filteredCustomers.length} of {SAMPLE_CUSTOMERS.length} sample customers
+            Showing {filteredCustomers.length} of {customers.length} customers
           </span>
         }
       >
@@ -75,7 +76,7 @@ export function CustomerSearchPage() {
           rows={filteredCustomers}
           rowKey={(r) => r.id}
           caption="Sample customer search results"
-          emptyMessage="No sample customers matched your search"
+          emptyMessage="No customers matched your search"
           columns={[
             {
               key: 'number',
@@ -115,7 +116,7 @@ export function CustomerSearchPage() {
               key: 'tickets',
               header: 'Open Tickets',
               render: (r) => {
-                const count = SAMPLE_TICKETS.filter(
+                const count = tickets.filter(
                   (t) =>
                     t.customerId === r.id &&
                     (t.status === 'OPEN' || t.status === 'IN_PROGRESS'),

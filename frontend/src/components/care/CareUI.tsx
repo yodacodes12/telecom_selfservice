@@ -8,6 +8,7 @@ import type {
   TicketPriority,
 } from '../../types/support';
 import { COMPLAINT_CATEGORY_LABELS } from './sampleData';
+import { useSampleMode } from '../../hooks/useSampleMode';
 import './care-theme.css';
 
 /** Wraps Module 5 pages so Slate & Indigo tokens and IBM Plex Sans apply only here. */
@@ -17,6 +18,8 @@ export function CareShell({ children }: { children: ReactNode }) {
 
 /** Honest preview banner for the Zeroth Review frontend foundation. */
 export function CarePreviewBanner({ children }: { children: ReactNode }) {
+  // The banner explains the sample data, so it only shows while sample mode is on.
+  if (!useSampleMode()) return null;
   return (
     <div
       role="note"
@@ -83,6 +86,7 @@ const STATUS_STYLES: Record<CareStatus | CreditApprovalStatus | 'ACTIVE' | 'SUSP
   PENDING_APPROVAL: 'bg-amber-50 text-amber-800 ring-amber-200',
   APPROVED: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
   REJECTED: 'bg-rose-50 text-rose-700 ring-rose-200',
+  APPLIED: 'bg-slate-100 text-[#475569] ring-slate-200',
   ACTIVE: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
   SUSPENDED: 'bg-rose-50 text-rose-700 ring-rose-200',
 };

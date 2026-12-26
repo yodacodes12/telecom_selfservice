@@ -7,21 +7,22 @@ import {
   CareStatCard,
   CareStatusBadge,
 } from '../../components/care/CareUI';
-import { SAMPLE_GOODWILL_CREDITS } from '../../components/care/sampleData';
+import { useCareData } from '../../components/care/useCareData';
 import { Button, Card, DataTable, PageHeader } from '../../components/ui';
 import { useAuth } from '../../hooks/useAuth';
 import type { SampleGoodwillCredit } from '../../types/support';
 
 export function GoodwillCreditsPage() {
+  const { goodwillCredits } = useCareData();
   const { user } = useAuth();
   const isSupervisor = user?.role === 'SUPERVISOR';
   const [selectedCredit, setSelectedCredit] = useState<SampleGoodwillCredit | null>(null);
 
-  const pendingCount = SAMPLE_GOODWILL_CREDITS.filter(
+  const pendingCount = goodwillCredits.filter(
     (c) => c.status === 'PENDING_APPROVAL',
   ).length;
-  const approvedCount = SAMPLE_GOODWILL_CREDITS.filter((c) => c.status === 'APPROVED').length;
-  const rejectedCount = SAMPLE_GOODWILL_CREDITS.filter((c) => c.status === 'REJECTED').length;
+  const approvedCount = goodwillCredits.filter((c) => c.status === 'APPROVED').length;
+  const rejectedCount = goodwillCredits.filter((c) => c.status === 'REJECTED').length;
 
   return (
     <CareShell>
@@ -68,7 +69,7 @@ export function GoodwillCreditsPage() {
         description="Status preview across Pending, Approved, and Rejected records."
       >
         <DataTable
-          rows={SAMPLE_GOODWILL_CREDITS}
+          rows={goodwillCredits}
           rowKey={(r) => r.id}
           caption="Sample goodwill credit requests"
           columns={[

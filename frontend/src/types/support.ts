@@ -16,14 +16,17 @@ export type CareStatus =
   | 'CLOSED'
   | 'CANCELLED';
 
+/** Mirrors the database enum ServiceRequestType: only values the database stores. */
 export type ServiceRequestKind =
   | 'SIM_REPLACEMENT'
   | 'NUMBER_PORT'
   | 'ADDRESS_CHANGE'
+  | 'PLAN_MIGRATION'
   | 'INTERNATIONAL_ROAMING'
   | 'OTHER';
 
-export type CreditApprovalStatus = 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
+/** Mirrors the database enum CreditStatus. */
+export type CreditApprovalStatus = 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED' | 'APPLIED';
 
 export interface SampleTicket {
   id: string;

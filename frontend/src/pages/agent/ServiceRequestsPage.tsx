@@ -7,14 +7,13 @@ import {
   CareShell,
   CareStatusBadge,
 } from '../../components/care/CareUI';
-import {
-  SAMPLE_SERVICE_REQUESTS,
-  SERVICE_REQUEST_TYPE_LABELS,
-} from '../../components/care/sampleData';
+import { SERVICE_REQUEST_TYPE_LABELS } from '../../components/care/sampleData';
+import { useCareData } from '../../components/care/useCareData';
 import { Button, Card, DataTable, PageHeader } from '../../components/ui';
 import type { SampleServiceRequest } from '../../types/support';
 
 export function ServiceRequestsPage() {
+  const { serviceRequests } = useCareData();
   const [selectedRequest, setSelectedRequest] = useState<SampleServiceRequest | null>(null);
 
   return (
@@ -34,7 +33,7 @@ export function ServiceRequestsPage() {
         description="Click Details on any row to inspect the request preview."
       >
         <DataTable
-          rows={SAMPLE_SERVICE_REQUESTS}
+          rows={serviceRequests}
           rowKey={(r) => r.id}
           caption="Sample service requests"
           columns={[

@@ -20,6 +20,7 @@ export const SERVICE_REQUEST_TYPE_LABELS: Record<ServiceRequestKind, string> = {
   SIM_REPLACEMENT: 'SIM Replacement',
   NUMBER_PORT: 'Number Portability',
   ADDRESS_CHANGE: 'Address Change',
+  PLAN_MIGRATION: 'Plan Migration',
   INTERNATIONAL_ROAMING: 'International Roaming',
   OTHER: 'Other Request',
 };

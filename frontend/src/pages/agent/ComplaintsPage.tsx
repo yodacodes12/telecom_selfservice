@@ -9,11 +9,13 @@ import {
   CareShell,
   CareStatusBadge,
 } from '../../components/care/CareUI';
-import { COMPLAINT_CATEGORY_LABELS, SAMPLE_TICKETS } from '../../components/care/sampleData';
+import { COMPLAINT_CATEGORY_LABELS } from '../../components/care/sampleData';
+import { useCareData } from '../../components/care/useCareData';
 import { Button, Card, DataTable, PageHeader, SelectField, TextField } from '../../components/ui';
 import type { CareStatus, ComplaintCategory, SampleTicket } from '../../types/support';
 
 export function ComplaintsPage() {
+  const { tickets } = useCareData();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | CareStatus>('ALL');
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | ComplaintCategory>('ALL');
@@ -21,7 +23,7 @@ export function ComplaintsPage() {
 
   const filteredTickets = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return SAMPLE_TICKETS.filter((ticket) => {
+    return tickets.filter((ticket) => {
       if (statusFilter !== 'ALL' && ticket.status !== statusFilter) return false;
       if (categoryFilter !== 'ALL' && ticket.category !== categoryFilter) return false;
       if (!q) return true;
@@ -32,7 +34,7 @@ export function ComplaintsPage() {
         ticket.msisdn.toLowerCase().includes(q)
       );
     });
-  }, [search, statusFilter, categoryFilter]);
+  }, [tickets, search, statusFilter, categoryFilter]);
 
   const clearFilters = () => {
     setSearch('');
@@ -102,7 +104,7 @@ export function ComplaintsPage() {
         description={
           <span className="care-tabular inline-flex items-center gap-1.5">
             <Search className="h-3.5 w-3.5" aria-hidden />
-            Showing {filteredTickets.length} of {SAMPLE_TICKETS.length} sample tickets
+            Showing {filteredTickets.length} of {tickets.length} tickets
           </span>
         }
       >
@@ -110,7 +112,7 @@ export function ComplaintsPage() {
           rows={filteredTickets}
           rowKey={(r) => r.id}
           caption="Sample complaints queue"
-          emptyMessage="No sample tickets match your filters"
+          emptyMessage="No tickets match your filters"
           columns={[
             {
               key: 'ticket',

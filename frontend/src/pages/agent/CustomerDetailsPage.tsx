@@ -6,21 +6,37 @@ import {
   CareShell,
   CareStatusBadge,
 } from '../../components/care/CareUI';
-import {
-  SAMPLE_CUSTOMERS,
-  SAMPLE_SERVICE_REQUESTS,
-  SAMPLE_TICKETS,
-  SERVICE_REQUEST_TYPE_LABELS,
-} from '../../components/care/sampleData';
-import { Card, DataTable, PageHeader } from '../../components/ui';
+import { SERVICE_REQUEST_TYPE_LABELS } from '../../components/care/sampleData';
+import { useCareData } from '../../components/care/useCareData';
+import { Card, DataTable, EmptyState, PageHeader } from '../../components/ui';
 
 export function CustomerDetailsPage() {
+  const { customers, serviceRequests, tickets } = useCareData();
   const [searchParams] = useSearchParams();
   const requestedId = searchParams.get('id');
-  const customer = SAMPLE_CUSTOMERS.find((c) => c.id === requestedId) ?? SAMPLE_CUSTOMERS[0];
+  const customer = customers.find((c) => c.id === requestedId) ?? customers.at(0);
 
-  const customerTickets = SAMPLE_TICKETS.filter((t) => t.customerId === customer.id);
-  const customerRequests = SAMPLE_SERVICE_REQUESTS.filter((r) => r.customerId === customer.id);
+  if (!customer) {
+    return (
+      <CareShell>
+        <PageHeader title="Customer 360°" description="Profile, connections, plan and care history." />
+        <Card>
+          <EmptyState
+            title="No customer data yet"
+            description="Customer records will appear here once the Customer module is connected. Press Sample to see a preview."
+            action={
+              <Link to="/agent/customers" className="text-sm font-medium text-[#4338CA] hover:underline">
+                Back to Search
+              </Link>
+            }
+          />
+        </Card>
+      </CareShell>
+    );
+  }
+
+  const customerTickets = tickets.filter((t) => t.customerId === customer.id);
+  const customerRequests = serviceRequests.filter((r) => r.customerId === customer.id);
 
   return (
     <CareShell>

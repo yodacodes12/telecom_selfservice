@@ -8,12 +8,12 @@ import {
   CareStatusBadge,
   CareTextArea,
 } from '../../components/care/CareUI';
-import { COMPLAINT_CATEGORY_LABELS, SAMPLE_TICKETS } from '../../components/care/sampleData';
+import { COMPLAINT_CATEGORY_LABELS } from '../../components/care/sampleData';
+import { useCareData } from '../../components/care/useCareData';
 import { Button, Card, DataTable, PageHeader, SelectField, TextField } from '../../components/ui';
 import { useNotify } from '../../hooks/useNotify';
+import { useSampleMode } from '../../hooks/useSampleMode';
 import type { ComplaintCategory, SampleTicket } from '../../types/support';
-
-const MY_SAMPLE_TICKETS = SAMPLE_TICKETS.filter((t) => t.customerNumber === 'CUST-100001');
 
 interface FormErrors {
   subject?: string;
@@ -21,9 +21,13 @@ interface FormErrors {
 }
 
 export function SupportPage() {
+  const { tickets } = useCareData();
+  // Until tickets come from the API, the sample set stands in for this customer's tickets.
+  const myTickets = tickets.filter((t) => t.customerNumber === 'CUST-100001');
   const notify = useNotify();
   const [category, setCategory] = useState<ComplaintCategory>('NETWORK');
-  const [connection, setConnection] = useState('+91 90000 00001');
+  const sampleOn = useSampleMode();
+  const [connection, setConnection] = useState(sampleOn ? '+91 90000 00001' : 'none');
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
@@ -87,12 +91,14 @@ export function SupportPage() {
             </SelectField>
 
             <SelectField
-              label="Mobile connection (sample)"
+              label="Mobile connection"
               value={connection}
               onChange={(e) => setConnection(e.target.value)}
               className="[&_select]:care-input [&_label]:text-[#0F172A]"
             >
-              <option value="+91 90000 00001">+91 90000 00001 · Personal (Prepaid)</option>
+              {sampleOn && (
+                <option value="+91 90000 00001">+91 90000 00001 · Personal (Prepaid)</option>
+              )}
               <option value="none">General / Account-level issue</option>
             </SelectField>
 
@@ -147,7 +153,7 @@ export function SupportPage() {
           description="Sample tickets showing status tracking and resolution details."
         >
           <DataTable
-            rows={MY_SAMPLE_TICKETS}
+            rows={myTickets}
             rowKey={(r) => r.id}
             caption="Sample customer complaint history"
             emptyMessage="No sample complaints available"

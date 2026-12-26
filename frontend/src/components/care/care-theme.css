@@ -1,25 +1,16 @@
-/* Scoped exclusively to Module 5 (Complaint & Customer Care Management).
- * Does not modify global Tailwind tokens, index.css, or other modules.
+/* Module 5 component styles. Colours and the IBM Plex Sans font come from the
+ * app-wide Slate & Indigo theme (.app-theme in index.css); these aliases only
+ * map Module 5's names onto it.
  */
 .care-scope {
-  --care-deep-slate: #0f172a;
-  --care-slate: #475569;
-  --care-indigo: #4338ca;
-  --care-indigo-dark: #3730a3;
+  --care-deep-slate: var(--admin-navy);
+  --care-slate: var(--admin-slate);
+  --care-indigo: var(--admin-teal);
+  --care-indigo-dark: var(--admin-teal-hover);
   --care-indigo-soft: #eef2ff;
-  --care-slate-50: #f8fafc;
-  --care-white: #ffffff;
-  --care-sky: #0284c7;
-
-  font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  color: var(--care-deep-slate);
-}
-
-.care-scope h1,
-.care-scope h2,
-.care-scope h3 {
-  color: var(--care-deep-slate);
-  font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --care-slate-50: var(--admin-mist);
+  --care-white: var(--admin-surface);
+  --care-sky: var(--admin-amber);
 }
 
 .care-tabular {

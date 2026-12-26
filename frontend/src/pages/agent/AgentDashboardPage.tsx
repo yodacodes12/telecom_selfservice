@@ -14,17 +14,18 @@ import {
   CareStatCard,
   CareStatusBadge,
 } from '../../components/care/CareUI';
-import { SAMPLE_TICKETS } from '../../components/care/sampleData';
+import { useCareData } from '../../components/care/useCareData';
 import { SystemHealthCard } from '../../components/SystemHealthCard';
 import { Card, DataTable, PageHeader } from '../../components/ui';
 import { useAuth } from '../../hooks/useAuth';
 
 export function AgentDashboardPage() {
+  const { tickets } = useCareData();
   const { user } = useAuth();
-  const totalComplaints = SAMPLE_TICKETS.length;
-  const openCount = SAMPLE_TICKETS.filter((t) => t.status === 'OPEN').length;
-  const inProgressCount = SAMPLE_TICKETS.filter((t) => t.status === 'IN_PROGRESS').length;
-  const resolvedCount = SAMPLE_TICKETS.filter((t) => t.status === 'RESOLVED').length;
+  const totalComplaints = tickets.length;
+  const openCount = tickets.filter((t) => t.status === 'OPEN').length;
+  const inProgressCount = tickets.filter((t) => t.status === 'IN_PROGRESS').length;
+  const resolvedCount = tickets.filter((t) => t.status === 'RESOLVED').length;
 
   return (
     <CareShell>
@@ -93,7 +94,7 @@ export function AgentDashboardPage() {
           }
         >
           <DataTable
-            rows={SAMPLE_TICKETS.slice(0, 5)}
+            rows={tickets.slice(0, 5)}
             rowKey={(r) => r.id}
             caption="Sample complaints overview"
             columns={[
