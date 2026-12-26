@@ -1078,15 +1078,22 @@ export function updateUser(
 
 // --- Settings ---
 
-export function getSettings(): SystemSettings {
-  return store.settings;
-}
-
 const SECURITY_SETTING_KEYS: Array<keyof Omit<SystemSettings, 'updatedAt' | 'updatedBy'>> = [
   'requireTwoPersonApproval',
   'otpExpirySeconds',
   'maxFailedLoginAttempts',
 ];
+
+/**
+ * Agents need business settings such as the goodwill approval threshold
+ * (FR-12, AC-08) but not the security settings, so those are left out for them.
+ */
+export function getSettings(role?: Role): Partial<SystemSettings> {
+  if (role !== 'AGENT') return store.settings;
+  const visible: Partial<SystemSettings> = { ...store.settings };
+  for (const key of SECURITY_SETTING_KEYS) delete visible[key];
+  return visible;
+}
 
 export function updateSettings(
   input: Partial<Omit<SystemSettings, 'updatedAt' | 'updatedBy'>>,

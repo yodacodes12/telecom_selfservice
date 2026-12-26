@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import type {
   AdminAddOn,
   AdminAuditLog,
@@ -569,7 +570,36 @@ function createInitialStore(): AdminStore {
   return { plans, addons, users, settings, auditLogs, sampleCustomers };
 }
 
-export const store: AdminStore = createInitialStore();
+/** Real admin data: starts empty. Only the system settings get defaults. */
+function createEmptyStore(): AdminStore {
+  const { settings } = createInitialStore();
+  return {
+    plans: [],
+    addons: [],
+    users: [],
+    settings: { ...settings, updatedAt: nowIso(), updatedBy: 'system' },
+    auditLogs: [],
+    sampleCustomers: [],
+  };
+}
+
+/** Default store, used unless a request asks for sample data. */
+export const liveStore: AdminStore = createEmptyStore();
+/** Sample data, used only when the client sends `X-Sample-Data: 1`. */
+export const sampleStore: AdminStore = createInitialStore();
+
+const activeStore = new AsyncLocalStorage<AdminStore>();
+
+/** Runs `fn` (and everything it awaits) against the sample or the live store. */
+export function withAdminStore<T>(useSample: boolean, fn: () => T): T {
+  return activeStore.run(useSample ? sampleStore : liveStore, fn);
+}
+
+/** The store for the current request: live by default, sample on request. */
+export const store: AdminStore = new Proxy({} as AdminStore, {
+  get: (_target, key) => Reflect.get(activeStore.getStore() ?? liveStore, key),
+  set: (_target, key, value) => Reflect.set(activeStore.getStore() ?? liveStore, key, value),
+});
 
 /** Checks whether a rule set has logical conflicts that no customer can satisfy. */
 export function detectRuleConflicts(

@@ -21,6 +21,7 @@ import {
   updateUserSchema,
 } from './admin.schemas';
 import * as adminService from './admin.service';
+import { withAdminStore } from './admin.store';
 
 const ADMIN = ['PRODUCT_ADMIN'] as const;
 const SYSTEM_ADMIN = ['ADMINISTRATOR'] as const;
@@ -38,6 +39,9 @@ function actorFrom(req: Request): adminService.Actor {
 }
 
 const implemented = Router();
+
+// Sample data is opt-in: the frontend's "Sample" button sends X-Sample-Data: 1.
+implemented.use((req, _res, next) => withAdminStore(req.get('x-sample-data') === '1', next));
 
 // --- Dashboard ---
 implemented.get(
@@ -289,8 +293,8 @@ implemented.get(
   '/settings',
   authenticate,
   requireRole(...SETTINGS_READERS),
-  asyncHandler(async (_req, res) => {
-    ok(res, adminService.getSettings());
+  asyncHandler(async (req, res) => {
+    ok(res, adminService.getSettings(req.user?.role));
   }),
 );
 

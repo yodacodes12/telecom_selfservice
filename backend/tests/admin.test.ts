@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { API, app, bearer } from './helpers';
+import { API, app, sampleBearer as bearer } from './helpers';
 
 describe('Module 6: Product Admin & System Management', () => {
   it('rejects non-admin roles from admin write operations', async () => {

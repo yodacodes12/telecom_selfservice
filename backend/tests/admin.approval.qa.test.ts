@@ -13,7 +13,8 @@ function tokenFor(
     algorithm: 'HS256',
     expiresIn: '1h',
   });
-  return { Authorization: `Bearer ${token}` };
+  // These suites exercise the sample data set.
+  return { Authorization: `Bearer ${token}`, 'X-Sample-Data': '1' };
 }
 
 describe('Strict Two-Person Contributors, Rollback/Rules Staging & Reject Pending Change', () => {

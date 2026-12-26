@@ -15,3 +15,7 @@ export function tokenFor(role: Role, overrides: { id?: string; customerId?: stri
 }
 
 export const bearer = (role: Role) => ({ Authorization: `Bearer ${tokenFor(role)}` });
+
+/** Header the frontend's "Sample" button sends to get the admin sample data. */
+export const SAMPLE_HEADER = { 'X-Sample-Data': '1' } as const;
+export const sampleBearer = (role: Role) => ({ ...bearer(role), ...SAMPLE_HEADER });

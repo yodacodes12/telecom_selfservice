@@ -1,8 +1,8 @@
 import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { store } from '../src/modules/admin/admin.store';
-import { API, app, bearer } from './helpers';
+import { sampleStore as store } from '../src/modules/admin/admin.store';
+import { API, app, sampleBearer as bearer } from './helpers';
 
 function tokenFor(
   id: string,
@@ -14,7 +14,8 @@ function tokenFor(
     algorithm: 'HS256',
     expiresIn: '1h',
   });
-  return { Authorization: `Bearer ${token}` };
+  // These suites exercise the sample data set.
+  return { Authorization: `Bearer ${token}`, 'X-Sample-Data': '1' };
 }
 
 describe('QA Suite — Module 6: Product Admin & System Management', () => {

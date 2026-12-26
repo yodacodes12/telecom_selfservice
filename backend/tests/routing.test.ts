@@ -33,9 +33,18 @@ describe('API routing structure', () => {
   });
 
   it('only lists endpoints the caller is allowed to use', async () => {
-    const res = await request(app).get(`${API}/plans`).set(bearer('CUSTOMER'));
-    expect(res.status).toBe(200);
-    expect(res.body.data.endpoints.length).toBeGreaterThanOrEqual(0);
+    // The agents module only has staff endpoints, so a customer must see none of them.
+    const customer = await request(app).get(`${API}/agents`).set(bearer('CUSTOMER'));
+    expect(customer.status).toBe(200);
+    expect(customer.body.data.endpoints).toHaveLength(0);
+
+    const agent = await request(app).get(`${API}/agents`).set(bearer('AGENT'));
+    expect(agent.body.data.endpoints.length).toBeGreaterThan(0);
+  });
+
+  it('keeps admin endpoints closed to customers', async () => {
+    const res = await request(app).get(`${API}/admin/plans`).set(bearer('CUSTOMER'));
+    expect(res.status).toBe(403);
   });
 });
 
