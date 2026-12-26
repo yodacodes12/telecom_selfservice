@@ -2,7 +2,7 @@
  * Central RBAC definition. Shared by the API (authorization middleware) and the
  * database seed so that roles in the DB and checks in code never drift apart.
  */
-export const ROLES = ['CUSTOMER', 'AGENT', 'PRODUCT_ADMIN', 'SUPERVISOR'] as const;
+export const ROLES = ['CUSTOMER', 'AGENT', 'PRODUCT_ADMIN', 'SUPERVISOR', 'ADMINISTRATOR'] as const;
 export type Role = (typeof ROLES)[number];
 
 export const PERMISSIONS = {
@@ -23,6 +23,8 @@ export const PERMISSIONS = {
   CATALOG_MANAGE: 'catalog:manage',
   ELIGIBILITY_MANAGE: 'eligibility:manage',
   LAUNCHES_MANAGE: 'launches:manage',
+  USERS_MANAGE: 'users:manage',
+  SECURITY_SETTINGS_MANAGE: 'settings:security:manage',
   AUDIT_READ: 'audit:read',
 } as const;
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -58,6 +60,13 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     P.LAUNCHES_MANAGE,
     P.AUDIT_READ,
   ],
+  ADMINISTRATOR: [
+    P.CATALOG_READ,
+    P.USERS_MANAGE,
+    P.SECURITY_SETTINGS_MANAGE,
+    P.AUDIT_READ,
+    P.CREDITS_APPROVE,
+  ],
 };
 
 export const ROLE_DESCRIPTIONS: Record<Role, string> = {
@@ -65,6 +74,7 @@ export const ROLE_DESCRIPTIONS: Record<Role, string> = {
   AGENT: 'Customer care agent handling customer queries, tickets and service requests',
   SUPERVISOR: 'Customer care supervisor; agent rights plus approvals and audit access',
   PRODUCT_ADMIN: 'Product administrator managing plans, add-ons, eligibility and launches',
+  ADMINISTRATOR: 'System administrator managing users, roles, security settings and audit logs',
 };
 
 export function roleHasPermission(role: Role, permission: Permission): boolean {

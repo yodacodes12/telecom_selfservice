@@ -24,6 +24,9 @@ export class AppError extends Error {
   static notFound(message = 'Resource not found') {
     return new AppError(404, 'NOT_FOUND', message);
   }
+  static conflict(message = 'Resource already exists', details?: unknown) {
+    return new AppError(409, 'CONFLICT', message, details);
+  }
   static notImplemented(feature: string) {
     return new AppError(501, 'NOT_IMPLEMENTED', `${feature} is planned for a later phase`);
   }

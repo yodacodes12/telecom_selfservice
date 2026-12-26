@@ -73,6 +73,21 @@ const ScheduledLaunchesPage = lazy(() =>
     default: m.ScheduledLaunchesPage,
   })),
 );
+const UsersRolesPage = lazy(() =>
+  import('../pages/product-admin/UsersRolesPage').then((m) => ({
+    default: m.UsersRolesPage,
+  })),
+);
+const SystemSettingsPage = lazy(() =>
+  import('../pages/product-admin/SystemSettingsPage').then((m) => ({
+    default: m.SystemSettingsPage,
+  })),
+);
+const AuditLogsPage = lazy(() =>
+  import('../pages/product-admin/AuditLogsPage').then((m) => ({
+    default: m.AuditLogsPage,
+  })),
+);
 
 const [customerPortal, agentPortal, adminPortal] = PORTALS;
 
@@ -120,6 +135,9 @@ export function AppRoutes() {
             <Route path="addons" element={<AddonManagementPage />} />
             <Route path="eligibility" element={<EligibilityRulesPage />} />
             <Route path="launches" element={<ScheduledLaunchesPage />} />
+            <Route path="users" element={<UsersRolesPage />} />
+            <Route path="settings" element={<SystemSettingsPage />} />
+            <Route path="audit-logs" element={<AuditLogsPage />} />
           </Route>
         </Route>
 
