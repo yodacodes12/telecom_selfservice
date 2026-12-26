@@ -17,4 +17,114 @@
   .focus-ring {
     @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2;
   }
+
+  /* App-wide "Slate & Indigo" theme (introduced with Module 6, used by every portal) */
+  .app-theme {
+    --admin-navy: #0f172a;
+    --admin-teal: #4338ca;
+    --admin-teal-hover: #3730a3;
+    --admin-amber: #0284c7;
+    --admin-mist: #f8fafc;
+    --admin-surface: #ffffff;
+    --admin-charcoal: #0f172a;
+    --admin-slate: #475569;
+    --admin-green: #15803d;
+    --admin-ochre: #b45309;
+    --admin-red: #b91c1c;
+
+    font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--admin-mist);
+    color: var(--admin-charcoal);
+  }
+
+  .app-theme h1,
+  .app-theme h2,
+  .app-theme h3 {
+    color: var(--admin-navy);
+  }
+
+  .app-theme p.text-slate-500,
+  .app-theme span.text-slate-500,
+  .app-theme td.text-slate-500,
+  .app-theme th.text-slate-500 {
+    color: var(--admin-slate);
+  }
+
+  .app-theme .text-slate-700,
+  .app-theme .text-slate-800,
+  .app-theme .text-slate-900 {
+    color: var(--admin-charcoal);
+  }
+
+  .app-theme section.bg-white,
+  .app-theme table {
+    background-color: var(--admin-surface);
+  }
+
+  /* Indigo for primary buttons, links, and active controls */
+  .app-theme .bg-brand-600 {
+    background-color: var(--admin-teal);
+  }
+  .app-theme .bg-brand-600:hover,
+  .app-theme .hover\:bg-brand-700:hover {
+    background-color: var(--admin-teal-hover);
+  }
+  .app-theme .text-brand-600,
+  .app-theme .text-brand-700 {
+    color: var(--admin-teal);
+  }
+  .app-theme .bg-brand-50 {
+    background-color: #eef2ff;
+  }
+  .app-theme .ring-brand-200 {
+    --tw-ring-color: #c7d2fe;
+  }
+  .app-theme .focus-ring:focus-visible {
+    --tw-ring-color: var(--admin-teal);
+  }
+
+  /* Accessible semantic status hues paired with text labels (WCAG 2.1 AA) */
+  .app-theme .text-emerald-700,
+  .app-theme .text-emerald-600 {
+    color: var(--admin-green);
+  }
+  .app-theme .bg-emerald-50 {
+    background-color: #ecfdf5;
+  }
+  .app-theme .text-amber-800,
+  .app-theme .text-amber-700,
+  .app-theme .text-amber-600 {
+    color: var(--admin-ochre);
+  }
+  .app-theme .bg-amber-50 {
+    background-color: #fffbeb;
+  }
+  .app-theme .text-rose-700,
+  .app-theme .text-rose-600,
+  .app-theme .text-rose-800 {
+    color: var(--admin-red);
+  }
+  .app-theme .bg-rose-50 {
+    background-color: #fef2f2;
+  }
+  .app-theme .bg-rose-600 {
+    background-color: var(--admin-red);
+  }
+
+  /* Tabular numerals for prices, data limits, KPIs, and counts */
+  .app-theme .tabular-nums,
+  .app-theme table td,
+  .app-theme .admin-kpi {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .app-sidebar {
+    background-color: #ffffff;
+    border-right: 1px solid #e2e8f0;
+    color: #334155;
+  }
+  .app-sidebar .app-nav-active {
+    background-color: #eef2ff;
+    color: #4338ca;
+  }
 }
