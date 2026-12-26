@@ -18,8 +18,8 @@
     @apply focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2;
   }
 
-  /* Scoped exclusively to Module 6: Product Admin ("Slate & Indigo") */
-  .admin-theme {
+  /* App-wide "Slate & Indigo" theme (introduced with Module 6, used by every portal) */
+  .app-theme {
     --admin-navy: #0f172a;
     --admin-teal: #4338ca;
     --admin-teal-hover: #3730a3;
@@ -37,93 +37,93 @@
     color: var(--admin-charcoal);
   }
 
-  .admin-theme h1,
-  .admin-theme h2,
-  .admin-theme h3 {
+  .app-theme h1,
+  .app-theme h2,
+  .app-theme h3 {
     color: var(--admin-navy);
   }
 
-  .admin-theme p.text-slate-500,
-  .admin-theme span.text-slate-500,
-  .admin-theme td.text-slate-500,
-  .admin-theme th.text-slate-500 {
+  .app-theme p.text-slate-500,
+  .app-theme span.text-slate-500,
+  .app-theme td.text-slate-500,
+  .app-theme th.text-slate-500 {
     color: var(--admin-slate);
   }
 
-  .admin-theme .text-slate-700,
-  .admin-theme .text-slate-800,
-  .admin-theme .text-slate-900 {
+  .app-theme .text-slate-700,
+  .app-theme .text-slate-800,
+  .app-theme .text-slate-900 {
     color: var(--admin-charcoal);
   }
 
-  .admin-theme section.bg-white,
-  .admin-theme table {
+  .app-theme section.bg-white,
+  .app-theme table {
     background-color: var(--admin-surface);
   }
 
   /* Indigo for primary buttons, links, and active controls */
-  .admin-theme .bg-brand-600 {
+  .app-theme .bg-brand-600 {
     background-color: var(--admin-teal);
   }
-  .admin-theme .bg-brand-600:hover,
-  .admin-theme .hover\:bg-brand-700:hover {
+  .app-theme .bg-brand-600:hover,
+  .app-theme .hover\:bg-brand-700:hover {
     background-color: var(--admin-teal-hover);
   }
-  .admin-theme .text-brand-600,
-  .admin-theme .text-brand-700 {
+  .app-theme .text-brand-600,
+  .app-theme .text-brand-700 {
     color: var(--admin-teal);
   }
-  .admin-theme .bg-brand-50 {
+  .app-theme .bg-brand-50 {
     background-color: #eef2ff;
   }
-  .admin-theme .ring-brand-200 {
+  .app-theme .ring-brand-200 {
     --tw-ring-color: #c7d2fe;
   }
-  .admin-theme .focus-ring:focus-visible {
+  .app-theme .focus-ring:focus-visible {
     --tw-ring-color: var(--admin-teal);
   }
 
   /* Accessible semantic status hues paired with text labels (WCAG 2.1 AA) */
-  .admin-theme .text-emerald-700,
-  .admin-theme .text-emerald-600 {
+  .app-theme .text-emerald-700,
+  .app-theme .text-emerald-600 {
     color: var(--admin-green);
   }
-  .admin-theme .bg-emerald-50 {
+  .app-theme .bg-emerald-50 {
     background-color: #ecfdf5;
   }
-  .admin-theme .text-amber-800,
-  .admin-theme .text-amber-700,
-  .admin-theme .text-amber-600 {
+  .app-theme .text-amber-800,
+  .app-theme .text-amber-700,
+  .app-theme .text-amber-600 {
     color: var(--admin-ochre);
   }
-  .admin-theme .bg-amber-50 {
+  .app-theme .bg-amber-50 {
     background-color: #fffbeb;
   }
-  .admin-theme .text-rose-700,
-  .admin-theme .text-rose-600,
-  .admin-theme .text-rose-800 {
+  .app-theme .text-rose-700,
+  .app-theme .text-rose-600,
+  .app-theme .text-rose-800 {
     color: var(--admin-red);
   }
-  .admin-theme .bg-rose-50 {
+  .app-theme .bg-rose-50 {
     background-color: #fef2f2;
   }
-  .admin-theme .bg-rose-600 {
+  .app-theme .bg-rose-600 {
     background-color: var(--admin-red);
   }
 
   /* Tabular numerals for prices, data limits, KPIs, and counts */
-  .admin-theme .tabular-nums,
-  .admin-theme table td,
-  .admin-theme .admin-kpi {
+  .app-theme .tabular-nums,
+  .app-theme table td,
+  .app-theme .admin-kpi {
     font-variant-numeric: tabular-nums;
   }
 
-  .admin-sidebar {
+  .app-sidebar {
     background-color: #ffffff;
     border-right: 1px solid #e2e8f0;
     color: #334155;
   }
-  .admin-sidebar .admin-nav-active {
+  .app-sidebar .app-nav-active {
     background-color: #eef2ff;
     color: #4338ca;
   }

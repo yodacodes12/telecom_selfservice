@@ -1,5 +1,6 @@
 import axios, { AxiosError } from 'axios';
 import type { ApiErrorBody } from '../types/api';
+import { SAMPLE_HEADER, sampleMode } from './sampleMode';
 import { tokenStorage } from './tokenStorage';
 
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:4000/api/v1';
@@ -9,6 +10,7 @@ export const api = axios.create({ baseURL: API_BASE_URL, timeout: 15_000 });
 api.interceptors.request.use((config) => {
   const token = tokenStorage.get();
   if (token) config.headers.Authorization = `Bearer ${token}`;
+  if (sampleMode.isEnabled()) config.headers[SAMPLE_HEADER] = '1';
   return config;
 });
 
