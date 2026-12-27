@@ -120,11 +120,14 @@ describe('Protected routing', () => {
     expect(await screen.findByRole('heading', { name: 'Admin Dashboard' })).toBeInTheDocument();
     const nav = within(sidebar());
     for (const label of [
-      'Admin Dashboard',
-      'Plan Management',
-      'Add-on Management',
-      'Eligibility Rules',
-      'Scheduled Launches',
+      'Dashboard',
+      'Plans',
+      'Add-ons',
+      'Rules',
+      'Simulator',
+      'Users',
+      'Settings',
+      'Audit log',
     ]) {
       expect(nav.getByRole('link', { name: label })).toBeInTheDocument();
     }

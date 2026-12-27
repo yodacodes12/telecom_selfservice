@@ -6,15 +6,18 @@ import {
   Gauge,
   Gift,
   Headphones,
+  History,
   LayoutDashboard,
   Layers,
   ListChecks,
   MessageSquareWarning,
   PackagePlus,
   Search,
+  Settings,
   ShieldCheck,
   Smartphone,
   UserRound,
+  Users,
   Wallet,
 } from 'lucide-react';
 import type { Role } from '../types/auth';
@@ -40,11 +43,14 @@ export const AGENT_NAV: NavItem[] = [
 ];
 
 export const ADMIN_NAV: NavItem[] = [
-  { label: 'Admin Dashboard', to: '/admin', icon: LayoutDashboard },
-  { label: 'Plan Management', to: '/admin/plans', icon: Layers },
-  { label: 'Add-on Management', to: '/admin/addons', icon: BadgePercent },
-  { label: 'Eligibility Rules', to: '/admin/eligibility', icon: ListChecks },
-  { label: 'Scheduled Launches', to: '/admin/launches', icon: CalendarClock },
+  { label: 'Dashboard', to: '/admin', icon: LayoutDashboard },
+  { label: 'Plans', to: '/admin/plans', icon: Layers },
+  { label: 'Add-ons', to: '/admin/addons', icon: BadgePercent },
+  { label: 'Rules', to: '/admin/eligibility', icon: ListChecks },
+  { label: 'Simulator', to: '/admin/launches', icon: CalendarClock },
+  { label: 'Users', to: '/admin/users', icon: Users },
+  { label: 'Settings', to: '/admin/settings', icon: Settings },
+  { label: 'Audit log', to: '/admin/audit-logs', icon: History },
 ];
 
 export interface Portal {
@@ -77,7 +83,7 @@ export const PORTALS: Portal[] = [
     key: 'admin',
     name: 'Product Admin Console',
     basePath: '/admin',
-    roles: ['PRODUCT_ADMIN'],
+    roles: ['PRODUCT_ADMIN', 'ADMINISTRATOR'],
     nav: ADMIN_NAV,
     icon: CreditCard,
   },
@@ -97,4 +103,5 @@ export const ROLE_LABELS: Record<Role, string> = {
   AGENT: 'Care Agent',
   SUPERVISOR: 'Care Supervisor',
   PRODUCT_ADMIN: 'Product Admin',
+  ADMINISTRATOR: 'Administrator',
 };

@@ -1,4 +1,4 @@
-export type Role = 'CUSTOMER' | 'AGENT' | 'PRODUCT_ADMIN' | 'SUPERVISOR';
+export type Role = 'CUSTOMER' | 'AGENT' | 'PRODUCT_ADMIN' | 'SUPERVISOR' | 'ADMINISTRATOR';
 
 export interface SessionUser {
   id: string;
