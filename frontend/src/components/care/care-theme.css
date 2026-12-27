@@ -1,0 +1,53 @@
+/* Module 5 component styles. Colours and the IBM Plex Sans font come from the
+ * app-wide Slate & Indigo theme (.app-theme in index.css); these aliases only
+ * map Module 5's names onto it.
+ */
+.care-scope {
+  --care-deep-slate: var(--admin-navy);
+  --care-slate: var(--admin-slate);
+  --care-indigo: var(--admin-teal);
+  --care-indigo-dark: var(--admin-teal-hover);
+  --care-indigo-soft: #eef2ff;
+  --care-slate-50: var(--admin-mist);
+  --care-white: var(--admin-surface);
+  --care-sky: var(--admin-amber);
+}
+
+.care-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.care-btn-primary {
+  background-color: var(--care-indigo);
+  color: var(--care-white);
+}
+
+.care-btn-primary:hover:not(:disabled) {
+  background-color: var(--care-indigo-dark);
+}
+
+.care-btn-ghost {
+  color: var(--care-indigo);
+}
+
+.care-btn-ghost:hover:not(:disabled) {
+  background-color: var(--care-indigo-soft);
+  color: var(--care-indigo-dark);
+}
+
+.care-btn-primary:focus-visible,
+.care-focus:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--care-indigo);
+}
+
+.care-input:focus {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--care-indigo);
+}
+
+.care-banner {
+  border: 1px dashed #c7d2fe;
+  background-color: var(--care-indigo-soft);
+  color: var(--care-deep-slate);
+}

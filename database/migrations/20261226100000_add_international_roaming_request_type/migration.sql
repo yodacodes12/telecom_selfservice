@@ -1,0 +1,3 @@
+-- AlterEnum
+ALTER TYPE "ServiceRequestType" ADD VALUE 'INTERNATIONAL_ROAMING';
+
