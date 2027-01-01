@@ -201,7 +201,7 @@ model Role {
 model User {
   id           String     @id @default(uuid())
   email        String     @unique
-  /// Primary mobile number used for OTP login (implemented in a later phase).
+  /// Primary mobile number used for OTP login.
   phone        String?    @unique
   passwordHash String?
   fullName     String
@@ -244,6 +244,7 @@ model Customer {
   lastName       String
   email          String
   phone          String
+  alternatePhone String?
   dateOfBirth    DateTime?
   addressLine1   String?
   city           String?
@@ -715,4 +716,20 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([actorId, createdAt])
   @@map("audit_logs")
+}
+
+/// One challenge per identity. Resending or changing purpose never resets failures.
+model Verification {
+  identity String @id
+  challengeId String? @unique
+  purpose String?
+  target String?
+  context String?
+  digest String?
+  expiresAt DateTime?
+  sentAt DateTime?
+  failures Int @default(0)
+  lockedUntil DateTime?
+
+  @@map("verifications")
 }

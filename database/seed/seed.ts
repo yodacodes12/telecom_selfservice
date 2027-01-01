@@ -23,6 +23,7 @@ const daysFromNow = (d: number) => new Date(now.getTime() + d * DAY);
 async function wipe() {
   // Child tables first to respect foreign keys.
   await prisma.$transaction([
+    prisma.verification.deleteMany(),
     prisma.auditLog.deleteMany(),
     prisma.systemSetting.deleteMany(),
     prisma.alert.deleteMany(),

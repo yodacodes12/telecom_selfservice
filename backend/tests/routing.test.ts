@@ -3,8 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { API, app, bearer } from './helpers';
 
 const MODULES = [
-  'customers', 'connections', 'plans', 'usage', 'billing', 'payments',
-  'addons', 'tickets', 'agents', 'admin', 'notifications',
+  'customers',
+  'connections',
+  'plans',
+  'usage',
+  'billing',
+  'payments',
+  'addons',
+  'tickets',
+  'agents',
+  'admin',
+  'notifications',
 ];
 
 describe('API routing structure', () => {
@@ -96,8 +105,8 @@ describe('Request validation & error envelope', () => {
     expect(res.body.error.details.body.fieldErrors).toHaveProperty('password');
   });
 
-  it('marks OTP endpoints as not implemented yet', async () => {
+  it('rejects missing OTP phone numbers', async () => {
     const res = await request(app).post(`${API}/auth/otp/request`).send({});
-    expect(res.status).toBe(501);
+    expect(res.status).toBe(422);
   });
 });

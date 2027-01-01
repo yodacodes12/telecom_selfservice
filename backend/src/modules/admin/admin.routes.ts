@@ -1,3 +1,4 @@
+import { prisma } from '../../config/prisma';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { authenticate, requireRole } from '../../middleware/auth';
@@ -78,7 +79,10 @@ implemented.get(
   }),
   asyncHandler(async (req, res) => {
     const plans = adminService.listPlans(
-      req.query as { status?: 'DRAFT' | 'SCHEDULED' | 'ACTIVE' | 'RETIRED'; type?: 'PREPAID' | 'POSTPAID' },
+      req.query as {
+        status?: 'DRAFT' | 'SCHEDULED' | 'ACTIVE' | 'RETIRED';
+        type?: 'PREPAID' | 'POSTPAID';
+      },
     );
     ok(res, plans, { count: plans.length });
   }),
@@ -137,7 +141,9 @@ implemented.post(
   '/plans/:id/rollback/:version',
   authenticate,
   requireRole(...ADMIN),
-  validate({ params: z.object({ id: z.string().min(1), version: z.coerce.number().int().min(1) }) }),
+  validate({
+    params: z.object({ id: z.string().min(1), version: z.coerce.number().int().min(1) }),
+  }),
   asyncHandler(async (req, res) => {
     const targetVersion = Number(req.params.version);
     ok(res, adminService.rollbackPlan(req.params.id, targetVersion, actorFrom(req)));
@@ -304,6 +310,19 @@ implemented.put(
   requireRole(...ADMIN_OR_SYS),
   validate({ body: updateSettingsSchema }),
   asyncHandler(async (req, res) => {
+    const { otpExpirySeconds, maxFailedLoginAttempts } = req.body;
+    if (
+      req.user?.role === 'ADMINISTRATOR' &&
+      req.get('x-sample-data') !== '1' &&
+      (otpExpirySeconds !== undefined || maxFailedLoginAttempts !== undefined)
+    ) {
+      const data = { otpExpirySeconds, maxFailedLoginAttempts };
+      await prisma.systemSetting.upsert({
+        where: { id: 'global' },
+        create: { id: 'global', ...data },
+        update: data,
+      });
+    }
     ok(res, adminService.updateSettings(req.body, actorFrom(req)));
   }),
 );

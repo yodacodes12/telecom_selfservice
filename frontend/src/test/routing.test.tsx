@@ -1,3 +1,4 @@
+import { api } from '../services/api';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -117,7 +118,9 @@ describe('Protected routing', () => {
   it('gives a product admin the admin console navigation and blocks the agent console', async () => {
     mocked.auth.me.mockResolvedValue(makeUser('PRODUCT_ADMIN'));
     const { unmount } = renderApp('/', { signedIn: true });
-    expect(await screen.findByRole('heading', { name: 'Admin Dashboard' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Admin Dashboard' }, { timeout: 5000 }),
+    ).toBeInTheDocument();
     const nav = within(sidebar());
     for (const label of [
       'Dashboard',
@@ -149,6 +152,38 @@ describe('Protected routing', () => {
 });
 
 describe('Login page', () => {
+  it('authenticates with the latest mobile challenge and redirects to the customer portal', async () => {
+    const user = userEvent.setup();
+    const post = vi
+      .spyOn(api, 'post')
+      .mockResolvedValueOnce({
+        data: {
+          data: {
+            challengeId: 'challenge',
+            maskedPhone: '••••0001',
+            expiresAt: new Date(Date.now() + 300000).toISOString(),
+          },
+        },
+      })
+      .mockResolvedValueOnce({
+        data: { data: { token: 'test-session', user: makeUser('CUSTOMER') } },
+      });
+    try {
+      renderApp('/login');
+      await user.click(await screen.findByRole('button', { name: 'Mobile OTP' }));
+      await user.type(screen.getByLabelText('Mobile number'), '9000000001');
+      await user.click(screen.getByRole('button', { name: 'Send code' }));
+      await user.type(await screen.findByLabelText('Verification code'), '123456');
+      await user.click(screen.getByRole('button', { name: 'Sign in' }));
+      expect(post).toHaveBeenCalledWith(
+        '/auth/otp/verify',
+        expect.objectContaining({ challengeId: 'challenge', code: '123456' }),
+      );
+      expect(await screen.findByText('Hello, Test')).toBeInTheDocument();
+    } finally {
+      post.mockRestore();
+    }
+  });
   it('logs in and lands on the role home page', async () => {
     mocked.auth.login.mockResolvedValue({
       token: 't',

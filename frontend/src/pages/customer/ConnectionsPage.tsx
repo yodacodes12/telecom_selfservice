@@ -1,10 +1,10 @@
+import { AccountManager } from './AccountManager';
 import {
   Card,
   DataTable,
   ErrorState,
   LoadingState,
   PageHeader,
-  PhaseNotice,
   StatusBadge,
 } from '../../components/ui';
 import { useAsync } from '../../hooks/useAsync';
@@ -23,9 +23,7 @@ export function ConnectionsPage() {
         title="My Connections"
         description="Every mobile number linked to your customer profile."
       />
-      <PhaseNotice phase={2}>
-        Connection details, SIM information and suspend/resume requests will be added here.
-      </PhaseNotice>
+
       <Card title="Connections" description="Live from your account">
         {loading && <LoadingState />}
         {error && <ErrorState message={error} onRetry={reload} />}
@@ -48,6 +46,7 @@ export function ConnectionsPage() {
           />
         )}
       </Card>
+      {data && <AccountManager profile={data} reload={reload} />}
     </>
   );
 }

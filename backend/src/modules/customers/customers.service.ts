@@ -1,7 +1,7 @@
 import { prisma } from '../../config/prisma';
 import { AppError } from '../../utils/AppError';
 
-/** Profile summary of the logged-in customer (read-only, Phase 1). */
+/** Profile summary of the logged-in customer. */
 export async function getOwnProfile(customerId: string | null | undefined) {
   if (!customerId) throw AppError.notFound('No customer profile is linked to this user');
   const customer = await prisma.customer.findUnique({
@@ -13,6 +13,14 @@ export async function getOwnProfile(customerId: string | null | undefined) {
       lastName: true,
       email: true,
       phone: true,
+      alternatePhone: true,
+      addressLine1: true,
+      postalCode: true,
+      serviceRequests: {
+        where: { type: 'SIM_REPLACEMENT' },
+        orderBy: { createdAt: 'desc' },
+        select: { requestNumber: true, status: true, connectionId: true },
+      },
       city: true,
       state: true,
       kycVerified: true,
