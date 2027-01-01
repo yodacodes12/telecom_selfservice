@@ -34,7 +34,7 @@ Base URL: `http://localhost:4000/api/v1` (prefix configurable via `API_PREFIX`).
 
 ## Endpoints
 
-Legend — **✅ implemented in Phase 1**, **⏳ routed + guarded, returns 501** (phase shown). Every module also answers `GET /<module>` (any authenticated role) with a description and the endpoints the caller's role may use.
+Legend — **✅ implemented**, **⏳ routed + guarded, returns 501** (phase shown). Every module also answers `GET /<module>` (any authenticated role) with a description and the endpoints the caller's role may use.
 
 ### Health
 | Method | Path | Auth | Status |
@@ -47,14 +47,16 @@ Legend — **✅ implemented in Phase 1**, **⏳ routed + guarded, returns 501**
 | POST | `/auth/login` | public | ✅ `{ email, password }` → `{ token, tokenType, expiresIn, user }` |
 | GET | `/auth/me` | any | ✅ current user with role and permissions |
 | POST | `/auth/logout` | any | ✅ 204 (stateless; client discards token) |
-| POST | `/auth/otp/request` | public | ⏳ Phase 2 |
-| POST | `/auth/otp/verify` | public | ⏳ Phase 2 |
+| POST | `/auth/otp/request` | public | ✅ login, register or lost SIM |
+| POST | `/auth/otp/verify` | public | ✅ verify challenge |
+| POST | `/auth/account/request` | CUSTOMER | ✅ link, alternate contact or SIM replacement |
+| POST | `/auth/account/verify` | CUSTOMER | ✅ verify and save the requested change |
 
 ### Customers — `/customers`
 | Method | Path | Roles | Status |
 |---|---|---|---|
 | GET | `/customers/me` | CUSTOMER | ✅ own profile with accounts and connections |
-| PATCH | `/customers/me` | CUSTOMER | ⏳ 2 |
+| PATCH | `/customers/me` | CUSTOMER | ✅ edit profile |
 | GET | `/customers/search` | AGENT, SUPERVISOR | ⏳ 4 |
 | GET | `/customers/:id` | AGENT, SUPERVISOR | ⏳ 4 |
 | GET | `/customers/:id/timeline` | AGENT, SUPERVISOR | ⏳ 4 |
@@ -71,8 +73,8 @@ Legend — **✅ implemented in Phase 1**, **⏳ routed + guarded, returns 501**
 ### Connections — `/connections`
 | Method | Path | Roles | Phase |
 |---|---|---|---|
-| GET | `/connections/mine` | CUSTOMER | ⏳ 2 |
-| GET | `/connections/:id` | CUSTOMER, AGENT, SUPERVISOR | ⏳ 2 |
+| GET | `/connections/mine` | CUSTOMER | ✅ linked lines |
+| GET | `/connections/:id` | CUSTOMER, AGENT, SUPERVISOR | ✅ connection details |
 | POST | `/connections/:id/suspend` · `/resume` | AGENT, SUPERVISOR | ⏳ 4 |
 
 ### Usage — `/usage`

@@ -1,3 +1,4 @@
+import { liveStore } from './modules/admin/admin.store';
 import { createApp } from './app';
 import { config } from './config/env';
 import { logger } from './config/logger';
@@ -12,6 +13,19 @@ async function main() {
       'Database is not reachable; health endpoint will report degraded',
     );
 
+  if (db.connected) {
+    const settings = await prisma.systemSetting.findUnique({
+      where: { id: 'global' },
+      select: { otpExpirySeconds: true, maxFailedLoginAttempts: true },
+    });
+    if (settings) {
+      liveStore.settings.otpExpirySeconds = Math.min(300, Math.max(30, settings.otpExpirySeconds));
+      liveStore.settings.maxFailedLoginAttempts = Math.min(
+        3,
+        Math.max(1, settings.maxFailedLoginAttempts),
+      );
+    }
+  }
   const server = createApp().listen(config.port, () => {
     logger.info(
       `API listening on http://localhost:${config.port}${config.apiPrefix} [${config.env}]`,

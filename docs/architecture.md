@@ -97,7 +97,7 @@ flowchart TD
 - **Roles:** `CUSTOMER`, `AGENT`, `SUPERVISOR`, `PRODUCT_ADMIN`.
 - **Permissions:** defined once in `backend/src/config/permissions.ts` (`ROLE_PERMISSIONS`). The seed writes the same matrix into the `roles` table, so code and data cannot drift. Supervisors inherit all agent permissions plus `credits:approve` and `audit:read`.
 - **Data scoping:** customer-facing endpoints use `req.user.customerId` from the token (e.g. `GET /customers/me`), never a client-supplied id.
-- **Login:** email + password in Phase 1 with a generic error message; unknown emails still run a dummy bcrypt comparison so response timing does not reveal which accounts exist. **OTP login, expiry, attempt counting and lockout are Phase 2** (`/auth/otp/*` currently return 501).
+- **Login** supports email and password or customer mobile OTP. See [Module 1](module-1.md) for verification, lockout and SIM recovery.
 - **Credentials:** no secrets in source. `JWT_SECRET` must be ≥ 32 chars or the API refuses to start; seeded users get `SEED_DEFAULT_PASSWORD` from `.env`; the seed refuses to run in production.
 
 ### Frontend guards

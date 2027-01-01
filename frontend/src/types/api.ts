@@ -39,6 +39,10 @@ export interface CustomerProfile {
   lastName: string;
   email: string;
   phone: string;
+  alternatePhone?: string | null;
+  addressLine1?: string | null;
+  postalCode?: string | null;
+  serviceRequests?: { requestNumber: string; status: string; connectionId: string | null }[];
   city: string | null;
   state: string | null;
   kycVerified: boolean;

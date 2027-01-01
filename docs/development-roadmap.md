@@ -27,7 +27,7 @@ Everything else on screen is labelled **"Planned for Phase N"** with illustrativ
 
 ## Known limitations of Phase 1
 
-- Password login only; customer OTP flow, account lockout and refresh tokens are not implemented. JWTs are stateless (logout does not revoke).
+- Mobile sign-in and lockout are available. JWTs are stateless and refresh tokens are pending.
 - Most module endpoints intentionally return `501 NOT_IMPLEMENTED`.
 - Mock adapters report healthy but every operation throws `IntegrationNotImplementedError`.
 - Several UI figures (usage, bills, queues, catalog KPIs) are static preview data, clearly labelled on each page.

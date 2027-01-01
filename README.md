@@ -10,7 +10,7 @@ A modular-monolith web application with three role-based interfaces sharing one 
 
 External telecom systems (billing, payment gateway, provisioning, usage mediation, SMS) are simulated by **mock adapters** behind typed interfaces — nothing connects to real operator infrastructure.
 
-> **Status: Phase 1 — foundation complete.** Architecture, database, auth/RBAC, API routing, UI shell and all role pages exist. Business workflows (recharge, payment, plan activation, usage, complaints…) are scaffolded and arrive in later phases. See [docs/development-roadmap.md](docs/development-roadmap.md).
+> **[Module 1 — Authentication and user management](docs/module-1.md)** is available with mobile verification and SIM recovery. Architecture, database, auth/RBAC, API routing, UI shell and all role pages exist. Business workflows (recharge, payment, plan activation, usage, complaints…) are scaffolded and arrive in later phases. See [docs/development-roadmap.md](docs/development-roadmap.md).
 
 ## Tech stack
 

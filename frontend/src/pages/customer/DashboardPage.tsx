@@ -113,6 +113,12 @@ export function CustomerDashboardPage() {
               </div>
             </dl>
           )}
+          <Link
+            to="/customer/connections"
+            className="mt-4 block text-sm font-medium text-brand-700"
+          >
+            Edit profile and manage SIMs →
+          </Link>
         </Card>
       </div>
     </>
