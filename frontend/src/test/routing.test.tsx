@@ -4,11 +4,17 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { authService } from '../services/authService';
 import { portalService } from '../services/portalService';
+import { SAMPLE_SUMMARIES } from '../components/customer/sampleData';
 import { makeUser, renderApp } from './renderApp';
 
 vi.mock('../services/authService', () => ({ authService: { login: vi.fn(), me: vi.fn() } }));
 vi.mock('../services/portalService', () => ({
-  portalService: { health: vi.fn(), myProfile: vi.fn(), planCatalog: vi.fn() },
+  portalService: {
+    health: vi.fn(),
+    myProfile: vi.fn(),
+    planCatalog: vi.fn(),
+    usageSummary: vi.fn(),
+  },
 }));
 
 const mocked = { auth: vi.mocked(authService), portal: vi.mocked(portalService) };
@@ -53,6 +59,7 @@ beforeEach(() => {
     ],
   });
   mocked.portal.planCatalog.mockResolvedValue([]);
+  mocked.portal.usageSummary.mockResolvedValue(SAMPLE_SUMMARIES['sample-line-1']);
 });
 
 const sidebar = () => screen.getByRole('complementary');
