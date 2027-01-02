@@ -60,3 +60,56 @@ export interface CustomerProfile {
     }[];
   }[];
 }
+
+export type UsageType = 'DATA' | 'VOICE' | 'SMS';
+export type UsageLevel = 'NORMAL' | 'WARNING' | 'EXHAUSTED';
+
+export interface UsageMeterData {
+  type: UsageType;
+  /** MB for data, minutes for voice, a count for SMS. */
+  unit: 'MB' | 'MIN' | 'SMS';
+  used: number;
+  /** null when unlimited or when the line has no active plan. */
+  total: number | null;
+  remaining: number | null;
+  percent: number | null;
+  unlimited: boolean;
+  level: UsageLevel;
+}
+
+/** GET /usage/connections/:id/summary (FR-02). */
+export interface UsageSummary {
+  connection: {
+    id: string;
+    msisdn: string;
+    nickname: string | null;
+    type: 'PREPAID' | 'POSTPAID';
+    status: string;
+  };
+  account: {
+    id: string;
+    accountNumber: string;
+    type: 'PREPAID' | 'POSTPAID';
+    /** Prepaid wallet balance, or postpaid outstanding amount. */
+    balance: number;
+    creditLimit: number | null;
+    nextBillDate: string | null;
+  };
+  plan: {
+    id: string;
+    code: string;
+    name: string;
+    type: 'PREPAID' | 'POSTPAID';
+    price: number;
+    validityDays: number;
+  } | null;
+  validity: {
+    startsAt: string;
+    endsAt: string | null;
+    daysLeft: number | null;
+    autoRenew: boolean;
+  } | null;
+  usage: UsageMeterData[];
+  alertThresholds: number[];
+  asOf: string;
+}

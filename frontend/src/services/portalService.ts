@@ -1,4 +1,10 @@
-import type { ApiSuccess, CatalogPlan, CustomerProfile, HealthStatus } from '../types/api';
+import type {
+  ApiSuccess,
+  CatalogPlan,
+  CustomerProfile,
+  HealthStatus,
+  UsageSummary,
+} from '../types/api';
 import { api } from './api';
 
 export const portalService = {
@@ -11,6 +17,12 @@ export const portalService = {
   },
   async myProfile() {
     const { data } = await api.get<ApiSuccess<CustomerProfile>>('/customers/me');
+    return data.data;
+  },
+  async usageSummary(connectionId: string) {
+    const { data } = await api.get<ApiSuccess<UsageSummary>>(
+      `/usage/connections/${encodeURIComponent(connectionId)}/summary`,
+    );
     return data.data;
   },
   async planCatalog(type?: 'PREPAID' | 'POSTPAID') {
